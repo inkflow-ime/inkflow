@@ -1,0 +1,10 @@
+{
+  "id":"spelling",
+  "name":"保留原码候选",
+  "entry":"main.js",
+  "files":{"main.js":"export default () => ({})"},
+  "input":[
+    {"op":"provide","format":[{"field":"raw"}]},
+    {"op":"annotate","from":"InkFlow","to":"产品名"}
+  ]
+}

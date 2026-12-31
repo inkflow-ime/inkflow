@@ -1,0 +1,7 @@
+{
+  "uuid": "inkflow@local.prototype",
+  "name": "InkFlow 候选窗",
+  "description": "Display the local InkFlow Fcitx5 candidate surface and manage InkFlow utility windows on GNOME Wayland.",
+  "shell-version": ["50"],
+  "version": 8
+}

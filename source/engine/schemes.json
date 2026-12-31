@@ -1,0 +1,181 @@
+{
+  "default": "quanpin",
+  "schemes": [
+    {
+      "id": "quanpin",
+      "name": "全拼",
+      "sample": "beijing",
+      "kind": "scheme",
+      "api": 2,
+      "base": "quanpin",
+      "parser": "tolerant",
+      "requires": ["spelling-v1", "sentence-v1"],
+      "spelling": {
+        "completion": true,
+        "correction": true,
+        "neighbors": [
+          ["q","w"], ["w","e"], ["e","r"], ["r","t"], ["t","y"],
+          ["y","u"], ["u","i"], ["i","o"], ["o","p"],
+          ["a","s"], ["s","d"], ["d","f"], ["f","g"], ["g","h"],
+          ["h","j"], ["j","k"], ["k","l"], ["z","x"], ["x","c"],
+          ["c","v"], ["v","b"], ["b","n"], ["n","m"]
+        ]
+      },
+      "search": "sentence",
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "scoring": "frequency",
+      "personal": true,
+      "sources": [
+        "pinyin",
+        "terms",
+        "emoji",
+        "initials"
+      ],
+      "language": "zh",
+      "license": "MPL-2.0",
+      "allow_temporary": true
+    },
+    {
+      "id": "xiaohe",
+      "name": "小鹤双拼",
+      "sample": "bwjk",
+      "kind": "scheme",
+      "api": 2,
+      "base": "xiaohe",
+      "parser": "tolerant",
+      "requires": ["sentence-v1"],
+      "search": "sentence",
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "scoring": "frequency",
+      "personal": true,
+      "sources": [
+        "pinyin",
+        "terms",
+        "emoji"
+      ],
+      "language": "zh",
+      "license": "MPL-2.0",
+      "allow_temporary": true
+    },
+    {
+      "id": "ziranma",
+      "name": "自然码双拼",
+      "sample": "bzjy",
+      "kind": "scheme",
+      "api": 2,
+      "base": "ziranma",
+      "parser": "tolerant",
+      "requires": ["sentence-v1"],
+      "search": "sentence",
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "scoring": "frequency",
+      "personal": true,
+      "sources": [
+        "pinyin",
+        "terms",
+        "emoji"
+      ],
+      "language": "zh",
+      "license": "MPL-2.0",
+      "allow_temporary": true
+    },
+    {
+      "id": "microsoft",
+      "name": "微软双拼",
+      "sample": "bzj;",
+      "kind": "scheme",
+      "api": 2,
+      "base": "microsoft",
+      "parser": "tolerant",
+      "requires": ["sentence-v1"],
+      "search": "sentence",
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "scoring": "frequency",
+      "personal": true,
+      "sources": [
+        "pinyin",
+        "terms",
+        "emoji"
+      ],
+      "language": "zh",
+      "license": "MPL-2.0",
+      "allow_temporary": true
+    },
+    {
+      "id": "shoudao",
+      "name": "首道双拼",
+      "sample": "bmjg",
+      "kind": "scheme",
+      "api": 2,
+      "base": "shoudao",
+      "parser": "tolerant",
+      "requires": ["sentence-v1"],
+      "search": "sentence",
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "scoring": "frequency",
+      "personal": true,
+      "sources": [
+        "pinyin",
+        "terms",
+        "emoji"
+      ],
+      "language": "zh",
+      "license": "MPL-2.0",
+      "allow_temporary": true
+    },
+    {
+      "id": "smart_abc",
+      "name": "智能 ABC 双拼",
+      "sample": "bqjy",
+      "kind": "scheme",
+      "api": 2,
+      "base": "smart_abc",
+      "parser": "tolerant",
+      "requires": ["sentence-v1"],
+      "search": "sentence",
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "scoring": "frequency",
+      "personal": true,
+      "sources": [
+        "pinyin",
+        "terms",
+        "emoji"
+      ],
+      "language": "zh",
+      "license": "MPL-2.0",
+      "allow_temporary": true
+    }
+  ],
+  "layouts": {
+    "quanpin": {
+      "schema": "rime_ice",
+      "initials": true,
+      "encoder": "algebra"
+    },
+    "xiaohe": {
+      "schema": "double_pinyin_flypy",
+      "initials": false,
+      "encoder": "algebra"
+    },
+    "ziranma": {
+      "schema": "double_pinyin",
+      "initials": false,
+      "encoder": "algebra"
+    },
+    "microsoft": {
+      "schema": "double_pinyin_mspy",
+      "initials": false,
+      "encoder": "algebra"
+    },
+    "shoudao": {
+      "schema": "double_pinyin_shoudao",
+      "initials": false,
+      "encoder": "shoudao"
+    },
+    "smart_abc": {
+      "schema": "double_pinyin_abc",
+      "initials": false,
+      "encoder": "algebra"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+[package]
+name = "inkflow-desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+inkflow-lexicon = { path = "../lexicon", features = ["compiler"] }
+inkflow-engine = { path = "../engine" }
+inkflow-project-data = { path = "../project-data" }
+psychoscript = {path="../psychoscript/rust/crates/psychoscript",default-features=false,features=["compiler"]}
+inkflow-plugins = { path = "../plugins", default-features = false }
+inkflow-services = {path="../services"}
+rune-codecs = {path="../rune/crates/rune-codecs"}
+base64 = "=0.22.1"
+anyhow = "1"
+libc.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+sha2 = "0.10"
+tempfile = "3"
+zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2"] }
+flate2 = {version = "1", default-features = false, features = ["rust_backend"]}
+schemars = "1"
+rune.workspace = true
+
+[target.'cfg(not(windows))'.dependencies]
+zbus = "5"
+
+[build-dependencies]
+cc = "1"

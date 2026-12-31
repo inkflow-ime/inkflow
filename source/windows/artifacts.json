@@ -1,0 +1,6 @@
+{
+  "platform": ["Host", "Panel"],
+  "desktop": ["CLI"],
+  "shared": ["Dict", "Plugins"],
+  "native": ["InkFlow.exe", "InkFlow-TIP.dll", "x86/InkFlow-TIP.dll"]
+}

@@ -1,0 +1,14 @@
+{
+  "id": "assistant",
+  "name": "问候补充",
+  "entry": "main.js",
+  "files": {
+    "main.js": "export default () => ({})",
+    "greeting.ts": "return input === 'nihao' ? '你好，世界' : ''"
+  },
+  "jobs": {"greeting":"greeting.ts"},
+  "input": [
+    {"op":"suggest","code":"nihao","to":"greeting","order":30},
+    {"op":"emit","from":"~","to":"继续写作"}
+  ]
+}

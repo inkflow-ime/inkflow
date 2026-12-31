@@ -1,0 +1,17 @@
+[package]
+name = "inkflow-core"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["staticlib","rlib","cdylib"]
+
+[dependencies]
+inkflow-engine = { path = "../engine" }
+inkflow-plugin-client = { path = "../plugin-client" }
+inkflow-project-data = { path = "../project-data" }
+serde_json.workspace = true
+tempfile = "3"
+inkflow-services = { path = "../services" }

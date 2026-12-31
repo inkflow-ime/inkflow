@@ -1,0 +1,1151 @@
+{
+  "builtin_fields": [
+    "key",
+    "w",
+    "h",
+    "minW",
+    "minH",
+    "maxW",
+    "maxH",
+    "grow",
+    "shrink",
+    "pad",
+    "px",
+    "py",
+    "pt",
+    "pr",
+    "pb",
+    "pl",
+    "m",
+    "mx",
+    "my",
+    "mt",
+    "mr",
+    "mb",
+    "ml",
+    "opacity",
+    "role",
+    "label",
+    "help",
+    "gap",
+    "align",
+    "justify",
+    "center",
+    "wrap",
+    "fill",
+    "hover",
+    "press",
+    "border",
+    "borderWidth",
+    "radius",
+    "clip",
+    "scrollY",
+    "scrollX",
+    "stickBottom",
+    "onPress",
+    "menuTrigger",
+    "color",
+    "size",
+    "weight",
+    "lineHeight",
+    "tracking",
+    "mono",
+    "tabular",
+    "noWrap",
+    "truncate",
+    "selectable",
+    "textAlign",
+    "count",
+    "estimatedRowHeight",
+    "version",
+    "renderRow",
+    "rowKey",
+    "rowVersions",
+    "onVisibleRows",
+    "scrollToIndex",
+    "onHover",
+    "onMiddlePress",
+    "onDrag",
+    "onLink",
+    "onScroll",
+    "hoverTransition",
+    "hoverGroup",
+    "hoverGroupColor",
+    "revealOnHover",
+    "corners",
+    "pin",
+    "shadow",
+    "selected",
+    "focusable",
+    "disabled",
+    "helpSide",
+    "helpOpen",
+    "fadeOut",
+    "dir",
+    "cursor",
+    "maxLines",
+    "matched",
+    "matchedCrop",
+    "pressScale",
+    "scale",
+    "rotate",
+    "origin",
+    "offset",
+    "outline",
+    "outlineWidth",
+    "raise",
+    "cols",
+    "aspect",
+    "enter",
+    "exit",
+    "layout",
+    "dragAxis",
+    "pressOffset",
+    "bounce",
+    "loop",
+    "gradient",
+    "angle",
+    "radial",
+    "cx",
+    "cy",
+    "text",
+    "bold",
+    "italic",
+    "underline",
+    "strike",
+    "href"
+  ],
+  "enums": {
+    "FillRule": [
+      "NonZero",
+      "EvenOdd"
+    ],
+    "LineCap": [
+      "Butt",
+      "Round",
+      "Square"
+    ]
+  },
+  "methods": {
+    "Path::arc": {
+      "args": [
+        [
+          "center",
+          "[f32 ; 2]"
+        ],
+        [
+          "radius",
+          "f32"
+        ],
+        [
+          "start_angle",
+          "f32"
+        ],
+        [
+          "end_angle",
+          "f32"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Path",
+      "receiver": null,
+      "signature": "fn arc (center : [f32 ; 2] , radius : f32 , start_angle : f32 , end_angle : f32) -> Path"
+    },
+    "Path::bounds": {
+      "args": [],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Option < [f32 ; 4] >",
+      "receiver": "& self",
+      "signature": "fn bounds (& self) -> Option < [f32 ; 4] >"
+    },
+    "Path::close": {
+      "args": [],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Path",
+      "receiver": "mut self",
+      "signature": "fn close (mut self) -> Path"
+    },
+    "Path::cubic_to": {
+      "args": [
+        [
+          "c1",
+          "[f32 ; 2]"
+        ],
+        [
+          "c2",
+          "[f32 ; 2]"
+        ],
+        [
+          "p",
+          "[f32 ; 2]"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Path",
+      "receiver": "mut self",
+      "signature": "fn cubic_to (mut self , c1 : [f32 ; 2] , c2 : [f32 ; 2] , p : [f32 ; 2]) -> Path"
+    },
+    "Path::eq_bits": {
+      "args": [
+        [
+          "other",
+          "& Self"
+        ]
+      ],
+      "attrs": [
+        "# [doc (hidden)]"
+      ],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> bool",
+      "receiver": "& self",
+      "signature": "fn eq_bits (& self , other : & Self) -> bool"
+    },
+    "Path::from_svg": {
+      "args": [
+        [
+          "d",
+          "& str"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Path",
+      "receiver": null,
+      "signature": "fn from_svg (d : & str) -> Path"
+    },
+    "Path::hash_bits": {
+      "args": [],
+      "attrs": [
+        "# [doc (hidden)]"
+      ],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> u64",
+      "receiver": "& self",
+      "signature": "fn hash_bits (& self) -> u64"
+    },
+    "Path::is_empty": {
+      "args": [],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> bool",
+      "receiver": "& self",
+      "signature": "fn is_empty (& self) -> bool"
+    },
+    "Path::length": {
+      "args": [],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> f32",
+      "receiver": "& self",
+      "signature": "fn length (& self) -> f32"
+    },
+    "Path::line_to": {
+      "args": [
+        [
+          "p",
+          "[f32 ; 2]"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Path",
+      "receiver": "mut self",
+      "signature": "fn line_to (mut self , p : [f32 ; 2]) -> Path"
+    },
+    "Path::move_to": {
+      "args": [
+        [
+          "p",
+          "[f32 ; 2]"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Path",
+      "receiver": "mut self",
+      "signature": "fn move_to (mut self , p : [f32 ; 2]) -> Path"
+    },
+    "Path::new": {
+      "args": [],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Path",
+      "receiver": null,
+      "signature": "fn new () -> Path"
+    },
+    "Path::polygon": {
+      "args": [
+        [
+          "points",
+          "impl Into < Vec < [f32 ; 2] > >"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Path",
+      "receiver": "mut self",
+      "signature": "fn polygon (mut self , points : impl Into < Vec < [f32 ; 2] > >) -> Path"
+    },
+    "Path::quad_to": {
+      "args": [
+        [
+          "c",
+          "[f32 ; 2]"
+        ],
+        [
+          "p",
+          "[f32 ; 2]"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Path",
+      "receiver": "mut self",
+      "signature": "fn quad_to (mut self , c : [f32 ; 2] , p : [f32 ; 2]) -> Path"
+    },
+    "Path::retained_bytes": {
+      "args": [],
+      "attrs": [
+        "# [doc (hidden)]"
+      ],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> usize",
+      "receiver": "& self",
+      "signature": "fn retained_bytes (& self) -> usize"
+    },
+    "Path::rotated": {
+      "args": [
+        [
+          "radians",
+          "f32"
+        ],
+        [
+          "pivot",
+          "[f32 ; 2]"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Path",
+      "receiver": "& self",
+      "signature": "fn rotated (& self , radians : f32 , pivot : [f32 ; 2]) -> Path"
+    },
+    "Path::sample_at": {
+      "args": [
+        [
+          "distance",
+          "f32"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> Option < PathSample >",
+      "receiver": "& self",
+      "signature": "fn sample_at (& self , distance : f32) -> Option < PathSample >"
+    },
+    "Path::transformed_sampler": {
+      "args": [
+        [
+          "origin",
+          "[f32 ; 2]"
+        ],
+        [
+          "scale",
+          "[f32 ; 2]"
+        ]
+      ],
+      "attrs": [
+        "# [doc (hidden)]"
+      ],
+      "file": "rune-shape/src/path.rs",
+      "out": "-> PathSampler",
+      "receiver": "& self",
+      "signature": "fn transformed_sampler (& self , origin : [f32 ; 2] , scale : [f32 ; 2]) -> PathSampler"
+    },
+    "Shape::clear": {
+      "args": [],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "",
+      "receiver": "& mut self",
+      "signature": "fn clear (& mut self)"
+    },
+    "Shape::drawn": {
+      "args": [
+        [
+          "t",
+          "f32"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "& self",
+      "signature": "fn drawn (& self , t : f32) -> Shape"
+    },
+    "Shape::fill": {
+      "args": [
+        [
+          "points",
+          "impl Into < Vec < [f32 ; 2] > >"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill (self , points : impl Into < Vec < [f32 ; 2] > > , color : Color) -> Shape"
+    },
+    "Shape::fill_area": {
+      "args": [
+        [
+          "area",
+          "& Area"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_area (self , area : & Area , color : Color) -> Shape"
+    },
+    "Shape::fill_area_crisp": {
+      "args": [
+        [
+          "area",
+          "& Area"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_area_crisp (self , area : & Area , color : Color) -> Shape"
+    },
+    "Shape::fill_crisp": {
+      "args": [
+        [
+          "points",
+          "impl Into < Vec < [f32 ; 2] > >"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_crisp (self , points : impl Into < Vec < [f32 ; 2] > > , color : Color) -> Shape"
+    },
+    "Shape::fill_diagram_path": {
+      "args": [
+        [
+          "spec",
+          "DiagramPathSpec"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/diagram.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_diagram_path (self , spec : DiagramPathSpec , color : Color) -> Shape"
+    },
+    "Shape::fill_diagram_path_at": {
+      "args": [
+        [
+          "spec",
+          "DiagramPathSpec"
+        ],
+        [
+          "offset",
+          "[f32 ; 2]"
+        ],
+        [
+          "color",
+          "Color"
+        ],
+        [
+          "budget",
+          "PathBudget"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/diagram.rs",
+      "out": "-> Shape",
+      "receiver": "mut self",
+      "signature": "fn fill_diagram_path_at (mut self , spec : DiagramPathSpec , offset : [f32 ; 2] , color : Color , budget : PathBudget ,) -> Shape"
+    },
+    "Shape::fill_diagram_path_with_budget": {
+      "args": [
+        [
+          "spec",
+          "DiagramPathSpec"
+        ],
+        [
+          "color",
+          "Color"
+        ],
+        [
+          "budget",
+          "PathBudget"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/diagram.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_diagram_path_with_budget (self , spec : DiagramPathSpec , color : Color , budget : PathBudget ,) -> Shape"
+    },
+    "Shape::fill_path": {
+      "args": [
+        [
+          "path",
+          "& Path"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_path (self , path : & Path , color : Color) -> Shape"
+    },
+    "Shape::fill_path_crisp": {
+      "args": [
+        [
+          "path",
+          "& Path"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_path_crisp (self , path : & Path , color : Color) -> Shape"
+    },
+    "Shape::fill_path_crisp_with": {
+      "args": [
+        [
+          "path",
+          "& Path"
+        ],
+        [
+          "rule",
+          "FillRule"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_path_crisp_with (self , path : & Path , rule : FillRule , color : Color) -> Shape"
+    },
+    "Shape::fill_path_with": {
+      "args": [
+        [
+          "path",
+          "& Path"
+        ],
+        [
+          "rule",
+          "FillRule"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_path_with (self , path : & Path , rule : FillRule , color : Color) -> Shape"
+    },
+    "Shape::fill_svg": {
+      "args": [
+        [
+          "d",
+          "& str"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_svg (self , d : & str , color : Color) -> Shape"
+    },
+    "Shape::fill_svg_crisp": {
+      "args": [
+        [
+          "d",
+          "& str"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_svg_crisp (self , d : & str , color : Color) -> Shape"
+    },
+    "Shape::fill_svg_crisp_with": {
+      "args": [
+        [
+          "d",
+          "& str"
+        ],
+        [
+          "rule",
+          "FillRule"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_svg_crisp_with (self , d : & str , rule : FillRule , color : Color) -> Shape"
+    },
+    "Shape::fill_svg_with": {
+      "args": [
+        [
+          "d",
+          "& str"
+        ],
+        [
+          "rule",
+          "FillRule"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn fill_svg_with (self , d : & str , rule : FillRule , color : Color) -> Shape"
+    },
+    "Shape::gradient": {
+      "args": [
+        [
+          "idx",
+          "u32"
+        ]
+      ],
+      "attrs": [
+        "# [doc (hidden)]"
+      ],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> & Gradient",
+      "receiver": "& self",
+      "signature": "fn gradient (& self , idx : u32) -> & Gradient"
+    },
+    "Shape::gradients": {
+      "args": [],
+      "attrs": [
+        "# [doc (hidden)]"
+      ],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> & [Gradient]",
+      "receiver": "& self",
+      "signature": "fn gradients (& self) -> & [Gradient]"
+    },
+    "Shape::hidden": {
+      "args": [],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "mut self",
+      "signature": "fn hidden (mut self) -> Shape"
+    },
+    "Shape::is_empty": {
+      "args": [],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> bool",
+      "receiver": "& self",
+      "signature": "fn is_empty (& self) -> bool"
+    },
+    "Shape::line": {
+      "args": [
+        [
+          "a",
+          "[f32 ; 2]"
+        ],
+        [
+          "b",
+          "[f32 ; 2]"
+        ],
+        [
+          "width",
+          "f32"
+        ],
+        [
+          "cap",
+          "LineCap"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn line (self , a : [f32 ; 2] , b : [f32 ; 2] , width : f32 , cap : LineCap , color : Color) -> Shape"
+    },
+    "Shape::new": {
+      "args": [],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": null,
+      "signature": "fn new () -> Shape"
+    },
+    "Shape::overlaps": {
+      "args": [],
+      "attrs": [
+        "# [doc (hidden)]"
+      ],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> bool",
+      "receiver": "& self",
+      "signature": "fn overlaps (& self) -> bool"
+    },
+    "Shape::push_gradient": {
+      "args": [
+        [
+          "gradient",
+          "Gradient"
+        ]
+      ],
+      "attrs": [
+        "# [doc (hidden)]"
+      ],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> u32",
+      "receiver": "& mut self",
+      "signature": "fn push_gradient (& mut self , gradient : Gradient) -> u32"
+    },
+    "Shape::rect": {
+      "args": [
+        [
+          "rect",
+          "[f32 ; 4]"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn rect (self , rect : [f32 ; 4] , color : Color) -> Shape"
+    },
+    "Shape::retained_bytes": {
+      "args": [],
+      "attrs": [
+        "# [doc (hidden)]"
+      ],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> usize",
+      "receiver": "& self",
+      "signature": "fn retained_bytes (& self) -> usize"
+    },
+    "Shape::rounded_rect": {
+      "args": [
+        [
+          "rect",
+          "[f32 ; 4]"
+        ],
+        [
+          "radius",
+          "f32"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn rounded_rect (self , rect : [f32 ; 4] , radius : f32 , color : Color) -> Shape"
+    },
+    "Shape::rounded_rect_corners": {
+      "args": [
+        [
+          "rect",
+          "[f32 ; 4]"
+        ],
+        [
+          "radii",
+          "[f32 ; 4]"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "mut self",
+      "signature": "fn rounded_rect_corners (mut self , rect : [f32 ; 4] , radii : [f32 ; 4] , color : Color) -> Shape"
+    },
+    "Shape::segment": {
+      "args": [
+        [
+          "a",
+          "[f32 ; 2]"
+        ],
+        [
+          "b",
+          "[f32 ; 2]"
+        ],
+        [
+          "width",
+          "f32"
+        ],
+        [
+          "cap",
+          "LineCap"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "mut self",
+      "signature": "fn segment (mut self , a : [f32 ; 2] , b : [f32 ; 2] , width : f32 , cap : LineCap , color : Color ,) -> Shape"
+    },
+    "Shape::stroke": {
+      "args": [
+        [
+          "points",
+          "impl Into < Vec < [f32 ; 2] > >"
+        ],
+        [
+          "width",
+          "f32"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn stroke (self , points : impl Into < Vec < [f32 ; 2] > > , width : f32 , color : Color) -> Shape"
+    },
+    "Shape::stroke_path": {
+      "args": [
+        [
+          "path",
+          "& Path"
+        ],
+        [
+          "width",
+          "f32"
+        ],
+        [
+          "cap",
+          "LineCap"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "mut self",
+      "signature": "fn stroke_path (mut self , path : & Path , width : f32 , cap : LineCap , color : Color) -> Shape"
+    },
+    "Shape::stroke_path_styled": {
+      "args": [
+        [
+          "path",
+          "& Path"
+        ],
+        [
+          "width",
+          "f32"
+        ],
+        [
+          "style",
+          "& StrokeStyle"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/stroke.rs",
+      "out": "-> Shape",
+      "receiver": "mut self",
+      "signature": "fn stroke_path_styled (mut self , path : & Path , width : f32 , style : & StrokeStyle , color : Color) -> Shape"
+    },
+    "Shape::stroke_styled": {
+      "args": [
+        [
+          "points",
+          "impl Into < Vec < [f32 ; 2] > >"
+        ],
+        [
+          "closed",
+          "bool"
+        ],
+        [
+          "width",
+          "f32"
+        ],
+        [
+          "style",
+          "StrokeStyle"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/stroke.rs",
+      "out": "-> Shape",
+      "receiver": "mut self",
+      "signature": "fn stroke_styled (mut self , points : impl Into < Vec < [f32 ; 2] > > , closed : bool , width : f32 , style : StrokeStyle , color : Color ,) -> Shape"
+    },
+    "Shape::stroke_svg": {
+      "args": [
+        [
+          "d",
+          "& str"
+        ],
+        [
+          "width",
+          "f32"
+        ],
+        [
+          "cap",
+          "LineCap"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn stroke_svg (self , d : & str , width : f32 , cap : LineCap , color : Color) -> Shape"
+    },
+    "Shape::stroke_svg_styled": {
+      "args": [
+        [
+          "d",
+          "& str"
+        ],
+        [
+          "width",
+          "f32"
+        ],
+        [
+          "style",
+          "& StrokeStyle"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/stroke.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn stroke_svg_styled (self , d : & str , width : f32 , style : & StrokeStyle , color : Color) -> Shape"
+    },
+    "Shape::stroke_with": {
+      "args": [
+        [
+          "points",
+          "impl Into < Vec < [f32 ; 2] > >"
+        ],
+        [
+          "closed",
+          "bool"
+        ],
+        [
+          "width",
+          "f32"
+        ],
+        [
+          "cap",
+          "LineCap"
+        ],
+        [
+          "color",
+          "Color"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn stroke_with (self , points : impl Into < Vec < [f32 ; 2] > > , closed : bool , width : f32 , cap : LineCap , color : Color ,) -> Shape"
+    },
+    "Shape::triangles": {
+      "args": [
+        [
+          "points",
+          "impl Into < Vec < [f32 ; 2] > >"
+        ],
+        [
+          "colors",
+          "impl Into < Vec < Color > >"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "self",
+      "signature": "fn triangles (self , points : impl Into < Vec < [f32 ; 2] > > , colors : impl Into < Vec < Color > >) -> Shape"
+    },
+    "Shape::trimmed": {
+      "args": [
+        [
+          "start",
+          "f32"
+        ],
+        [
+          "end",
+          "f32"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "& self",
+      "signature": "fn trimmed (& self , start : f32 , end : f32) -> Shape"
+    },
+    "Shape::view_box": {
+      "args": [
+        [
+          "width",
+          "f32"
+        ],
+        [
+          "height",
+          "f32"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "mut self",
+      "signature": "fn view_box (mut self , width : f32 , height : f32) -> Shape"
+    },
+    "Shape::with_capacity": {
+      "args": [
+        [
+          "cap",
+          "usize"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": null,
+      "signature": "fn with_capacity (cap : usize) -> Shape"
+    },
+    "Shape::with_fixed_arity": {
+      "args": [],
+      "attrs": [],
+      "file": "rune-shape/src/lib.rs",
+      "out": "-> Shape",
+      "receiver": "mut self",
+      "signature": "fn with_fixed_arity (mut self) -> Shape"
+    },
+    "rune_text::measure": {
+      "args": [
+        [
+          "text",
+          "& str"
+        ],
+        [
+          "spans",
+          "& [Span]"
+        ],
+        [
+          "style",
+          "TextStyle"
+        ],
+        [
+          "max_width",
+          "Option < f32 >"
+        ]
+      ],
+      "attrs": [],
+      "file": "rune-text/src/measure/widths.rs",
+      "out": "-> (f32 , f32)",
+      "receiver": null,
+      "signature": "fn measure (text : & str , spans : & [Span] , style : TextStyle , max_width : Option < f32 >) -> (f32 , f32)"
+    }
+  }
+}

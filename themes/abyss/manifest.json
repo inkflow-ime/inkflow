@@ -1,0 +1,6 @@
+{
+  "api": 5, "entry": "index.tsx", "name": "深海",
+  "height": 106, "fontFamily": "Noto Serif CJK SC", "fontSize": 19, "weight": 600,
+  "layout": "row", "maxChars": 12, "maxTextWidth": 178, "longLead": true, "fps": 0,
+  "assets": ["reef.png", "waves.png", "inlet.png", "whale.png"]
+}

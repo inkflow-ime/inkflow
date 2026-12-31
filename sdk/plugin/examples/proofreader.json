@@ -1,0 +1,16 @@
+{
+  "id": "proofreader",
+  "name": "输入校对",
+  "entry": "main.js",
+  "files": {"main.js":"export default () => ({})"},
+  "input": [
+    {"op":"map","from":"ｎ","to":"n"},
+    {"op":"recode","from":"o","code":"nih","to":"nihao"},
+    {"op":"map","from":"g","to":"h","code":"ni"},
+    {"op":"emit","from":"=","when":{"raw.prefix":"id"},"format":["编号 ",{"field":"raw"}]},
+    {"op":"block","when":{"text.contains":"[待填写]"}},
+    {"op":"confirm","when":{"text.prefix":"各位好"}},
+    {"op":"confirm","when":{"text.prefix":"谢谢提醒"}},
+    {"op":"no_learning"}
+  ]
+}

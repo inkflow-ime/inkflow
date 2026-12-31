@@ -1,0 +1,10 @@
+{
+  "id":"typography",
+  "name":"标点与称呼",
+  "entry":"main.js",
+  "files":{"main.js":"export default () => ({})"},
+  "input":[
+    {"op":"emit","from":"!","to":"‼"},
+    {"op":"provide","code":"nihao","to":"各位好"}
+  ]
+}

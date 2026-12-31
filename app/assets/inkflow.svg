@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<title>InkFlow-A-IF</title>
+<rect x="0" y="0" width="100" height="100" rx="25" fill="#111111"/>
+<g transform="translate(15 15) scale(0.7)" fill="#ffffff"><circle cx="30" cy="20.5" r="11"/><path d="M16 37H36L28 69C34 69 39 64 41.5 54L46.25 35C50.5 18 59 10 77 10H97L92.5 28H76C71 28 68.5 30.5 67 37H87L82.5 55H62.5L54.25 88H33.75L36.75 76C33.25 84 26.5 88 17 88H3.25Z"/></g>
+</svg>

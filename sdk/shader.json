@@ -1,0 +1,13 @@
+{
+  "manifest": {
+    "api": 5,
+    "name": "微光",
+    "entry": "view.tsx",
+    "width": 480,
+    "height": 64
+  },
+  "files": {
+    "view.tsx": "import {theme,ime} from \"../../sdk/sdk\"\n\nexport default theme(s => {\n  const w = s.maxWidth\n  return <box w={w} h={s.height}>\n    <imeFrame frameWidth={w}/>\n    <imeShader shader=\"glow.wgsl\" clock uniforms={[0.16]}\n        pin={{left:0,top:0}} w={w} h={s.height} radius={14} fill=\"#102B35\"/>\n    <imeRegion w={w} h={s.height}>\n      <row w={w} h={s.height} scrollX clip pad={8} gap={4} align=\"center\">\n        {s.items.map(c => <box key={c.id} center px={10} h={44} radius={9}\n          fill={c.selected ? \"#147067\" : \"#00000000\"} hover=\"#235362\" onPress={()=>ime.select(c)}>\n          <text size={17} color=\"#FFFFFF\">{c.ordinal} {c.label}</text>\n        </box>)}\n      </row>\n    </imeRegion>\n  </box>\n})\n",
+    "glow.wgsl": "@fragment\nfn fs_main(p: RuneShaderIn) -> @location(0) vec4<f32> {\n    let base = rune_sample_srgb(p.uv);\n    let phase = p.uv.x * 6.28 + p.uv.y * 1.4 - u_rune.time * 1.7;\n    let glow = (0.5 + 0.5 * cos(phase)) * rune_param(0u);\n    let rgb = base.rgb + vec3<f32>(0.12, 0.92, 0.78) * glow;\n    return rune_from_srgb(vec4<f32>(rgb, base.a));\n}\n"
+  }
+}

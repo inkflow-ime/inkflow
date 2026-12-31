@@ -1,0 +1,18 @@
+{
+  "id": "phrases",
+  "name": "问候与署名",
+  "entry": "main.js",
+  "files": {
+    "main.js": "export default () => ({})",
+    "phrases.ts": "const page=JSON.parse(input); const row=page.items.find(c=>c.text==='你好'); const changes=row ? [{id:row.id,op:'pin'},{id:row.id,op:'annotate',to:'常用问候'}] : []; return {items:[{text:'早上好'},{text:'晚上好'}],changes}",
+    "sign.ts": "const event=JSON.parse(input).event; return {items:event==='focus' ? [{text:'您好'}] : [{text:'此致敬礼'}]}"
+  },
+  "jobs": {"phrases":"phrases.ts","sign":"sign.ts"},
+  "input": [
+    {"op":"offer","to":"sign"},
+    {"op":"predict","code":"nihao","to":"phrases"},
+    {"op":"accept","from":"晚上好","when":{"provider":"phrases"},"to":"晚上好，明天见"},
+    {"op":"commit","when":{"text.suffix":"好"},"format":[{"field":"text"},"！"]},
+    {"op":"prefer","order":100}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": [
+      "ES2020"
+    ],
+    "jsx": "preserve",
+    "strict": true,
+    "noEmit": true
+  },
+  "include": [
+    "*.ts",
+    "*.tsx",
+    "celadon/*.tsx",
+    "rescue/*.tsx",
+    "../themes/*/*.ts",
+    "../themes/*/*.tsx"
+  ]
+}

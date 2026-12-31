@@ -1,0 +1,5 @@
+{
+  "api": 5, "entry": "index.tsx", "name": "末班车",
+  "width": 400, "height": 374, "fontSize": 19, "weight": 700,
+  "maxChars": 14, "maxTextWidth": 270, "fps": 0, "assets": ["rail.png"]
+}

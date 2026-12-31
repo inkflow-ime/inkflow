@@ -1,0 +1,11 @@
+{
+  "id": "longer",
+  "name": "长词优先",
+  "entry": "main.js",
+  "files": {
+    "main.js": "export default () => ({})",
+    "rank.ts": "const rows = JSON.parse(input).items; rows.sort((a,b) => b.text.length - a.text.length || a.id - b.id); return {order:rows.map(row => row.id)}"
+  },
+  "jobs": {"length": "rank.ts"},
+  "input": [{"op": "rank", "to": "length"}]
+}

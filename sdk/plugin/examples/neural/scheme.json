@@ -1,0 +1,60 @@
+{
+  "allow_temporary": true,
+  "api": 2,
+  "base": "quanpin",
+  "bigram": {
+    "entries": 1000000,
+    "format": 1,
+    "kind": "bigram",
+    "license": "external-evaluation-only",
+    "redistribute": false,
+    "sha256": "53c1561cead0314a12c37e5ad2656b064b6e87891ce5e180b602b68b5a57f0d5",
+    "size": 12000016,
+    "source": "dict-v2.1.2"
+  },
+  "id": "eval_tri",
+  "kind": "scheme",
+  "language": "zh",
+  "license": "MPL-2.0",
+  "name": "全拼",
+  "parser": "tolerant",
+  "personal": true,
+  "requires": [
+    "spelling-v1",
+    "sentence-v1"
+  ],
+  "sample": "beijing",
+  "scoring": "frequency",
+  "search": "sentence",
+  "sentence": {
+    "beam": 32,
+    "gain": "pairs",
+    "nbest": 24,
+    "prune_gap": 14,
+    "recall": 16,
+    "scale": 2,
+    "trigram_scale": 1,
+    "word_bias": 8.0
+  },
+  "sources": [
+    "pinyin",
+    "terms",
+    "emoji",
+    "initials"
+  ],
+  "spelling": {
+    "completion": true,
+    "correction": true,
+    "neighbors": [["q","w"],["w","e"],["e","r"],["r","t"],["t","y"],["y","u"],["u","i"],["i","o"],["o","p"],["a","s"],["s","d"],["d","f"],["f","g"],["g","h"],["h","j"],["j","k"],["k","l"],["z","x"],["x","c"],["c","v"],["v","b"],["b","n"],["n","m"]]
+  },
+  "trigram": {
+    "entries": 1000000,
+    "format": 1,
+    "kind": "trigram",
+    "license": "external-evaluation-only",
+    "redistribute": false,
+    "sha256": "8b0a51720e3f836ff7576ea330e9b14e2912218f8edf52dfd80a703991e8b601",
+    "size": 12000016,
+    "source": "dict-v2.1.2"
+  }
+}

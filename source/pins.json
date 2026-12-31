@@ -1,0 +1,49 @@
+{
+  "rust": "1.99.1",
+  "rune": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
+  "psychoscript": "8e22e3f360341c831c7483b6fa3589da310fd180",
+  "voice": {
+    "sherpa": "1.13.8",
+    "runtime": {
+      "linux": [
+        "linux-x64-shared",
+        "bf2d998c8b07012cd5098f3b92673bc1333fd9b927767d7cb664be8190d8bc0b"
+      ],
+      "windows": [
+        "win-x64-shared-MT-Release",
+        "a1253e665c4f236119c443c8932a8acfca32a546c78c05962d483c9a0eae21b7"
+      ]
+    },
+    "model": "sherpa-onnx-x-asr-480ms-streaming-zipformer-transducer-zh-en-punct-int8-2026-06-05.tar.bz2",
+    "sha256": "fa5f63d618e5a01526e275a358bb7772e403f84808a4769fba52cffd8160bf74",
+    "files": {
+      "c-api.h": [
+        "k2-fsa/sherpa-onnx/v1.13.8/sherpa-onnx/c-api/c-api.h",
+        "2a1b95084be8fd1deb3228fcad2fd3f7f0258b64582f7402281ec174c7b7f4ce"
+      ],
+      "sherpa-LICENSE": [
+        "k2-fsa/sherpa-onnx/v1.13.8/LICENSE",
+        "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      ],
+      "ort-LICENSE": [
+        "microsoft/onnxruntime/v1.28.2/LICENSE",
+        "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
+      ],
+      "ort-1.28.2-notices": [
+        "microsoft/onnxruntime/v1.28.2/ThirdPartyNotices.txt",
+        "0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2"
+      ]
+    },
+    "vocab_sha256": "28fc94d67aae53d8c58010fcfb16fc8c2f8dd263e03f3490c98210e354e8f914"
+  },
+  "lexicon": {
+    "opencc": [
+      "https://codeload.github.com/BYVoid/OpenCC/tar.gz/refs/tags/ver.1.1.9",
+      "ad4bcd8d87219a240a236d4a55c9decd2132a9436697d2882ead85c8939b0a99"
+    ],
+    "ice": [
+      "https://codeload.github.com/iDvel/rime-ice/tar.gz/1b6b7d8f02889df9a7fb17e6597bcb4b3835c8f9",
+      "ad55a020d6de3d3a4cd26fa4411b6c7d546865a14d952f14f1c848e77c71d672"
+    ]
+  }
+}

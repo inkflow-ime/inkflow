@@ -1,0 +1,101 @@
+id	domain	pinyin	sentence
+01	日常	nihao	你好
+02	日常	xiexie	谢谢
+03	日常	mingtianjian	明天见
+04	日常	zaoshanghao	早上好
+05	日常	womashangdao	我马上到
+06	日常	nichifanlema	你吃饭了吗
+07	日常	wozhengzailushang	我正在路上
+08	日常	jintiantianqihenhao	今天天气很好
+09	日常	nixianzaiyoukongma	你现在有空吗
+10	日常	womenmingtianzainalijianmian	我们明天在哪里见面|我们明天在那里见面
+11	办公	huiyijiyao	会议纪要
+12	办公	xiangmujindu	项目进度
+13	办公	gongzuojihua	工作计划
+14	办公	xuqiufenxi	需求分析
+15	办公	hetonge	合同额
+16	办公	qingchashoufujian	请查收附件
+17	办公	wenjianyijingfasong	文件已经发送
+18	办公	xiawuliangdiankaihui	下午两点开会
+19	办公	qingzaixiabanqiantijiao	请在下班前提交
+20	办公	kuaijiyijingquerenlezhangdan	会计已经确认了账单
+21	技术	shurufa	输入法
+22	技术	houduanfuwu	后端服务
+23	技术	yuan daima	源代码
+24	技术	banbenkongzhi	版本控制
+25	技术	shujukuchaxun	数据库查询
+26	技术	jiekouwendang	接口文档
+27	技术	ren gong zhi neng	人工智能
+28	技术	shenjingwangluo	神经网络
+29	技术	wangluolianjieshibai	网络连接失败
+30	技术	zhegehanshudefanhuizhibunengweikong	这个函数的返回值不能为空
+31	地名	beijing	北京
+32	地名	shanghai	上海
+33	地名	chongqing	重庆
+34	地名	changsha	长沙
+35	地名	hangzhouxihu	杭州西湖
+36	地名	sichuanchengdu	四川成都
+37	地名	yunnan dali	云南大理
+38	地名	guangzhounanzhan	广州南站
+39	地名	nanjingshichangjiangdaqiao	南京市长江大桥
+40	地名	beijingdaxue	北京大学
+41	多音字	yinhang	银行
+42	多音字	yinyue	音乐
+43	多音字	zhongyao	重要|中药
+44	多音字	chongxin	重新
+45	多音字	yueqi	乐器
+46	多音字	zhangda	长大
+47	多音字	yinhanghangzhang	银行行长
+48	多音字	xingzou	行走
+49	多音字	shu shu	数数
+50	多音字	woxihuantingyinyue	我喜欢听音乐
+51	切分	xi'an	西安
+52	切分	xian	先|县|现|线|西安
+53	切分	ping'an	平安
+54	切分	fang'an	方案
+55	切分	fangan	方案|反感
+56	切分	pi'ao	皮袄
+57	切分	da'an	答案
+58	切分	jin'e	金额
+59	切分	tian'anmen	天安门
+60	切分	yan'an	延安
+61	创作	ye se	夜色
+62	创作	di yi zhang	第一章
+63	创作	gushidekaishi	故事的开始
+64	创作	chuangwaidexiaoyu	窗外的小雨
+65	创作	shanhai zhi jian	山海之间
+66	创作	weifengchuiguo	微风吹过
+67	创作	tiankongjianjiananlexialai	天空渐渐暗了下来
+68	创作	taqingqingdetuikailemen	他轻轻地推开了门|她轻轻地推开了门
+69	创作	yesejianjianlongzhaolezhengzuochengshi	夜色渐渐笼罩了整座城市
+70	创作	diyilvyangguangzhaojinlefangjian	第一缕阳光照进了房间
+71	长句	ru guo ming tian bu xia yu wo men jiu qu gong yuan san bu	如果明天不下雨我们就去公园散步
+72	长句	qing ba zhe fen wen jian fa gei xiang mu zu de suo you cheng yuan	请把这份文件发给项目组的所有成员
+73	长句	zhe ge wen ti xu yao wo men yi qi tao lun cai neng jie jue	这个问题需要我们一起讨论才能解决
+74	长句	wo xiang ding yi zhang ming tian shang wu qu shang hai de ji piao	我想订一张明天上午去上海的机票
+75	长句	mei tian zao shang wo dou hui he yi bei re ka fei	每天早上我都会喝一杯热咖啡
+76	长句	ta da kai dian nao kai shi zheng li zuo tian de hui yi ji yao	他打开电脑开始整理昨天的会议纪要|她打开电脑开始整理昨天的会议纪要
+77	长句	dang wo men dao da che zhan de shi hou huo che yi jing kai zou le	当我们到达车站的时候火车已经开走了
+78	长句	wo men ke yi zai xia yi ge ban ben li jie jue zhe ge wen ti	我们可以在下一个版本里解决这个问题
+79	长句	ru guo ni you ren he yi wen qing sui shi he wo lian xi	如果你有任何疑问请随时和我联系
+80	长句	zhe shi wo di yi ci shi yong zhe kuan zhong wen shu ru fa	这是我第一次使用这款中文输入法
+81	简拼	nh	你好
+82	简拼	xx	谢谢
+83	简拼	zgrm	中国人民
+84	简拼	srf	输入法
+85	简拼	zhrmghg	中华人民共和国
+86	简拼	bjdx	北京大学
+87	简拼	rgzn	人工智能
+88	简拼	zhonggrm	中国人民
+89	简拼	jsj	计算机
+90	简拼	jttqhh	今天天气很好
+91	错拼	niho	你好
+92	错拼	nihaao	你好
+93	错拼	nijao	你好
+94	错拼	nihoa	你好
+95	错拼	kafeigaun	咖啡馆
+96	错拼	zhongugo	中国
+97	错拼	beijign	北京
+98	错拼	shurufaa	输入法
+99	错拼	jintiantianqihenha	今天天气很好
+100	错拼	womashangdaoo	我马上到

@@ -1,0 +1,9 @@
+{
+  "id": "review",
+  "name": "校对",
+  "entry": "main.js",
+  "files": {"main.js": "export default () => ({})"},
+  "input": [
+    {"op":"document", "from":"草稿段落", "to":"待校对段落", "order":20}
+  ]
+}

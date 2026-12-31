@@ -1,0 +1,46 @@
+<p align="center"><img src="app/assets/inkflow.svg" width="72" alt=""></p>
+
+# InkFlow
+
+InkFlow 是一款可编程的中文输入法，支持离线全拼、五种双拼和独立安装的码表与转写方案。外部 Agent 可通过 CLI 创建和管理方案、主题与插件。
+
+基础包包含输入引擎、基础词典、Rune 面板、11 款主题、插件宿主和 CLI。默认使用全拼和工坊主题。功能插件、语音和额外模型[按需安装](docs/AI.md#独立作品)。
+
+![工坊、山眠、蛾月和末班车候选窗](docs/assets/collection.png)
+
+## 开始使用
+
+| 平台 | 支持范围 |
+| --- | --- |
+| [Ubuntu 26.04 x86_64](docs/INSTALL.md#fcitx5) | 推荐 Fcitx5 5.1.19 及以上。GNOME Shell 50 Wayland 支持 Rune 候选窗 |
+| [IBus 预览](docs/INSTALL.md#ibus) | 系统候选窗，键盘选词 |
+| [Windows 11 x64 开发预览](docs/INSTALL.md#windows) | 默认未签名，尚未完成实机验收 |
+
+[下载发布包](https://github.com/inkflow-ime/inkflow/releases) · [日常使用](docs/GUIDE.md) · [个性化](docs/CUSTOMIZATION.md) · [Agent CLI](docs/AI.md) · [排查问题](docs/TROUBLESHOOTING.md)
+
+## 自定义输入
+
+[功能插件](https://github.com/inkflow-ime/inkflow-plugins) · [Rune 主题](https://github.com/inkflow-ime/inkflow-themes)
+
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 编译读音词典、直接码表和辅助映射 | [静态词典](sdk/scheme/README.md#静态词典) |
+| 自定义编码、音节移动、辅码筛选或组词评分 | [输入方案](sdk/scheme/README.md) |
+| 跨方案调整候选、改写上屏文字或播放打字音效 | [功能插件](sdk/plugin/README.md) |
+| 用本地模型给已有候选重新排序 | [可选重排插件](sdk/plugin/examples/neural/README.md) |
+| 改变候选窗布局、动画和点击行为 | [Rune 主题](sdk/ui/README.md) |
+| 制作、试打、安装和管理作品 | [Agent CLI](docs/AI.md#仓库外制作) |
+
+例如，默认 Tab 展开候选。自定义方案可以在组词时用 Tab 选中一个音节，再用后续字母筛选同音字。[查看按键规则](docs/CUSTOMIZATION.md#快捷键)。
+
+- 安装音效插件后让 Agent [开启打字音效](docs/AI.md#启停插件)，再按喜好[选择音色和音量](docs/CUSTOMIZATION.md#打字音效)。
+- 给写作软件单独启用人物词库，保留其他应用的候选顺序。
+- 让 Agent [查明某个应用中的快捷键归属](docs/AI.md#按键路由)，再决定是否改绑。
+
+引擎、主题和插件可能接触输入内容，原生程序以当前账户运行。只安装可信项目。
+
+> 本项目采用先进的 AI 编程完成，成功将人工智能的水平拉低至作者本人。如果你觉得这个项目是 AI 垃圾，相信我，一切责任都在作者身上。
+
+[扩展开发](sdk/README.md) · [运行架构](docs/ARCHITECTURE.md) · [源码构建](source/README.md) · [评测](evals/README.md) · [参与开发](CONTRIBUTING.md)
+
+[MPL-2.0](LICENSE) · [插件和主题采用 MIT，SDK 及第三方许可见声明](NOTICE.md)

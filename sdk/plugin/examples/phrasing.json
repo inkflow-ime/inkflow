@@ -1,0 +1,9 @@
+{
+  "id": "phrasing",
+  "name": "选择回复",
+  "entry": "reply.ts",
+  "actions": {"reply": {"trigger": "press", "key": "Control+g", "title": "起草回复"}},
+  "files": {
+    "reply.ts": "export default e => e.type === 'action' && e.edge === 'press' ? {edit:'review', text:'收到。', alternatives:['谢谢提醒。','我稍后回复。'], hint:'PgUp / PgDn 选择，回车确认'} : {}"
+  }
+}

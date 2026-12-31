@@ -1,0 +1,13 @@
+{
+  "id": "salutation",
+  "name": "书信用语",
+  "entry": "main.js",
+  "files": {"main.js": "export default () => ({})"},
+  "input": [
+    {"op": "provide", "code": "ni", "to": "您"},
+    {"op": "hide", "code": "ni", "from": "拟"},
+    {"op": "swap", "code": "ni", "from": "你", "to": "尼"},
+    {"op": "replace", "code": "ni", "from": "你", "to": "你们"},
+    {"op": "annotate", "code": "ni", "from": "你们", "to": "复数称呼"}
+  ]
+}

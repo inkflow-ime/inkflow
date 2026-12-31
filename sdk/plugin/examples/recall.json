@@ -1,0 +1,11 @@
+{
+  "id": "recall",
+  "name": "本次输入偏好",
+  "entry": "main.js",
+  "files": {
+    "main.js": "export default () => ({})",
+    "rank.ts": "const {selected,items} = JSON.parse(input); const item = items.find(row => row.id === selected); if (!item) return {}; return {changes:[{op:'pin',id:selected},{op:'annotate',id:selected,to:'上次选用'}]}"
+  },
+  "jobs": {"rank": "rank.ts"},
+  "input": [{"op":"prefer","to":"rank"}]
+}

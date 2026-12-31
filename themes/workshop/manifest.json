@@ -1,0 +1,5 @@
+{
+  "api": 5, "entry": "index.tsx", "name": "工坊",
+  "height": 64, "fontSize": 19, "weight": 700, "layout": "row",
+  "maxChars": 12, "maxTextWidth": 180, "longLead": true, "fps": 0
+}

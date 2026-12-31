@@ -1,0 +1,9 @@
+{
+  "Rune 校验失败 {}": ["Rune 校驗失敗 {}", "Rune validation failed {}"],
+  "无效按键 {}": ["無效按鍵 {}", "Unknown key {}"],
+  "配置项或类型无效 {}": ["配置項或型別無效 {}", "Invalid setting or type {}"],
+  "Fcitx5 已占用 {}，请换一个按键或先修改 Fcitx5 全局快捷键": ["Fcitx5 已佔用 {}，請換一個按鍵或先修改 Fcitx5 全域快速鍵", "Fcitx5 reserves {}. Choose another key or change the global hotkey in Fcitx5 first."],
+  "请检查词表第 {} 行": ["請檢查詞表第 {} 行", "Check line {} in the word list"],
+  "词库操作失败 {}": ["詞庫操作失敗 {}", "Dictionary operation failed {}"],
+  "请先安装 InkFlow": ["請先安裝 InkFlow", "Install InkFlow first"]
+}

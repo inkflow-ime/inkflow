@@ -1,0 +1,21 @@
+[package]
+name = "inkflow-engine"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+inkflow-lexicon = { path = "../lexicon" }
+serde_json.workspace = true
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.10"
+inkflow-project-data = { path = "../project-data" }
+jiff = "1"
+
+memmap2 = "0.9"
+psychoscript = { path = "../psychoscript/rust/crates/psychoscript", default-features = false, features = ["compiler"] }
+unicode-segmentation = "1"
+
+[build-dependencies]
+cc = "1"

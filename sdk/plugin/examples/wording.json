@@ -1,0 +1,12 @@
+{
+  "id": "wording",
+  "name": "用词建议",
+  "entry": "main.js",
+  "files": {"main.js": "export default () => ({})"},
+  "input": [
+    {"op":"provide", "code":"nihao", "to":"您好"},
+    {"op":"annotate", "from":"您好", "to":"正式问候"},
+    {"op":"commit", "from":"您好", "to":"您好！"},
+    {"op":"document", "from":"初稿", "to":"草稿", "order":10}
+  ]
+}

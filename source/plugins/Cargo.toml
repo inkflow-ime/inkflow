@@ -1,0 +1,29 @@
+[package]
+name = "inkflow-plugins"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+default = ["playback"]
+playback = ["dep:inkflow-sound"]
+
+[[bin]]
+name = "inkflow-plugins"
+path = "src/main.rs"
+required-features = ["playback"]
+
+[dependencies]
+inkflow-project-data = { path = "../project-data", features = ["view"] }
+inkflow-services = { path = "../services" }
+inkflow-sound = { path = "../sound", optional = true }
+psychoscript = {path="../psychoscript/rust/crates/psychoscript",default-features=false,features=["compiler"]}
+psychoscript-std = {path="../psychoscript/rust/crates/psychoscript-std",default-features=false,features=["modules","compression"]}
+serde_json.workspace = true
+tempfile = "3"
+sha2="0.10"
+
+[target.'cfg(windows)'.dependencies]
+uds_windows = "1.2.1"
+

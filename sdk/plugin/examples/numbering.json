@@ -1,0 +1,11 @@
+{
+  "id": "numbering",
+  "name": "接续编号",
+  "entry": "main.js",
+  "files": {
+    "main.js": "export default () => ({})",
+    "next.ts": "const {context} = JSON.parse(input); const line = context.before.trim().split('\\n').pop(); const number = parseInt(line,10); if(context.operation !== 'insert' || !(number >= 0)) return {note:'请在编号段落末尾使用续写'}; return {text:'\\n'+(number+1)+'. '+(context.instruction || context.material || '')}"
+  },
+  "jobs": {"next": "next.ts"},
+  "input": [{"op": "writer_job", "to": "next"}]
+}

@@ -1,0 +1,5 @@
+{
+  "api": 5, "entry": "index.tsx", "name": "页边",
+  "width": 420, "height": 348, "fontFamily": "Noto Serif CJK SC",
+  "fontSize": 18, "weight": 600, "maxChars": 16, "maxTextWidth": 288, "fps": 0
+}

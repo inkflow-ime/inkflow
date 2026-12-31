@@ -1,0 +1,14 @@
+{
+  "id":"letter",
+  "name":"信件称呼校对",
+  "entry":"main.js",
+  "files":{
+    "main.js":"export default () => ({})",
+    "polish.ts":"const body=input.trim().replace(/[!！。]+$/, ''); return body==='你好' ? '您好，' : body+'。'"
+  },
+  "jobs":{"polish":"polish.ts"},
+  "input":[
+    {"op":"rewrite","when":{"text.prefix":"你好"},"to":"polish"},
+    {"op":"commit","from":"您好，","to":"您好，见信好！"}
+  ]
+}

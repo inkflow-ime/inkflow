@@ -1,0 +1,26 @@
+{
+  "id": "outline",
+  "name": "提纲与段落",
+  "entry": "main.js",
+  "files": {
+    "main.js": "export default () => ({})",
+    "outline.ts": "const name = JSON.parse(input).raw.slice(1); if (!name) return {}; return {items:[{text:'小标题',commit:'## '+name,note:name},{text:'待办',commit:'- [ ] '+name}],status:'选择格式'}",
+    "paragraph.ts": "const task=JSON.parse(context); if(task.operation==='insert' && task.instruction) return {text:'## '+task.instruction+'\\n'}; const text = input.trim(); const sentences = text.split('。').filter(s=>s.trim().length).length; const note = '句数 '+sentences; if (!text) return {note,text:'下一步，'}; return {note,text:text.endsWith('。') ? text+'\\n下一步，' : text+'。'}"
+  },
+  "jobs": {"outline":"outline.ts","paragraph":"paragraph.ts"},
+  "extension": {
+    "modes": {"titles":{"title":"标题建议","default":true,"lifetime":"focus"}},
+    "actions": {
+      "start":{"title":"输入提纲","key":"Control+Shift+O","prefix":";"},
+      "titles":{"title":"切换标题建议","key":"Control+Shift+L","toggle":"titles"}
+    }
+  },
+  "input": [
+    {"op":"temporary","from":";"},
+    {"op":"view","when":{"raw.prefix":";"},"to":"输入标题，再选择格式"},
+    {"op":"provide","scope":{"modes":{"titles":true}},"when":{"raw.prefix":";","tail.not":""},"format":["# ",{"field":"tail"}]},
+    {"op":"predict","when":{"raw.prefix":";"},"to":"outline"},
+    {"op":"review","from":"待办","when":{"provider":"outline"}},
+    {"op":"writer","to":"paragraph"}
+  ]
+}

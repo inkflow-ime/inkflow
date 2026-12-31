@@ -1,0 +1,8 @@
+# Preserve the original newline style and spacing of upstream license notices.
+licenses/** -text -whitespace
+source/rime/*.LICENSE -text -whitespace
+LICENSE -text -whitespace
+sdk/LICENSE -text -whitespace
+themes/LICENSE -text -whitespace
+# The ASR vocabulary is verified byte-for-byte against source/pins.json.
+source/voice/bpe.vocab -text

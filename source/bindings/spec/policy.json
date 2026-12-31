@@ -1,0 +1,80 @@
+{
+  "version": "0.1.0",
+  "rune": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75",
+  "psychoscript": "8e22e3f360341c831c7483b6fa3589da310fd180",
+  "builders": {
+    "Path": [
+      "move_to",
+      "line_to",
+      "quad_to",
+      "cubic_to",
+      "polygon",
+      "close"
+    ],
+    "Shape": [
+      "stroke",
+      "stroke_with",
+      "line",
+      "segment",
+      "fill",
+      "fill_crisp",
+      "rect",
+      "rounded_rect",
+      "rounded_rect_corners",
+      "stroke_path",
+      "fill_path",
+      "fill_path_with",
+      "fill_path_crisp",
+      "fill_path_crisp_with"
+    ]
+  },
+  "enums": {
+    "LineCap": [
+      "Butt",
+      "Round",
+      "Square"
+    ],
+    "FillRule": [
+      "NonZero",
+      "EvenOdd"
+    ]
+  },
+  "adapters": {
+    "rune_text::measure": {
+      "module": "@ime/metrics",
+      "name": "measureText",
+      "adapter": "measure_text",
+      "params": {
+        "text": "string",
+        "size": "number"
+      },
+      "result": "{ readonly width: number, readonly height: number }"
+    }
+  },
+  "limits": {
+    "operations": 2048,
+    "verbs": 8192,
+    "points": 32768,
+    "coord": 4096,
+    "stroke": 64,
+    "text_bytes": 8192,
+    "font_max": 512
+  },
+  "nodes": {
+    "imeCanvas": {
+      "builder": "paint_canvas",
+      "props": {
+        "ops": "drawing"
+      }
+    },
+    "imePathText": {
+      "builder": "path_text",
+      "props": {
+        "value": "literal",
+        "size": "font_size",
+        "ink": "paint",
+        "curve": "curve"
+      }
+    }
+  }
+}

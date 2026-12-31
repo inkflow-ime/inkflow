@@ -1,0 +1,38 @@
+{
+  "manifest": {
+    "api": 5,
+    "name": "墨绿工作台",
+    "entry": "main.js",
+    "width": 480,
+    "height": 64,
+    "windows": [
+      {
+        "surface": "desk",
+        "title": "工作台",
+        "width": 440,
+        "height": 240,
+        "minSize": [
+          300,
+          160
+        ],
+        "centered": true
+      },
+      {
+        "surface": "help",
+        "title": "说明",
+        "width": 360,
+        "height": 180,
+        "visible": false,
+        "keepRunning": true,
+        "transparent": true,
+        "borderless": true,
+        "resizable": false,
+        "openInactive": true,
+        "alwaysOnTop": true
+      }
+    ]
+  },
+  "files": {
+    "main.js": "const ui = require(\"@rune/ui\")\nconst host = require(\"@inkflow\")\nlet current\nlet last = \"\"\nhost.frame.Connect(value => { current = value })\nhost.key.Connect(event => { last = event.key })\nmodule.exports = {\n  render() {\n    const items = current ? current.items : []\n    return ui.box({w:480, h:64, fill:\"#FAF8F0\", pad:14}, [\n      ui.text(items.map(c => c.text).join(\"    \"), {size:18, color:\"#18493F\"})\n    ])\n  },\n  desk() {\n    return ui.col({pad:24, gap:16}, [\n      ui.text(\"窗口按键 · \" + last, {size:20}),\n      ui.row({pad:12, fill:\"#C8E5DF\", onPress:()=>host.window(\"help\",\"open\")}, [\n        ui.text(\"打开说明\", {size:16, color:\"#18493F\"})\n      ])\n    ])\n  },\n  help() {\n    return ui.imeWindowRegion({mode:\"drag\",w:360,h:180,pad:20}, [\n      ui.col({fill:\"#18493F\", radius:18, pad:16, gap:12}, [\n        ui.text(\"拖动面板移动窗口\", {size:16,color:\"#FFFFFF\"}),\n        ui.text(\"主窗按键 \" + last, {size:14,color:\"#E0F7EB\"}),\n        ui.row({onPress:()=>host.window(\"help\",\"hide\")}, [\n          ui.text(\"收起\", {size:14,color:\"#C3EAC6\"})\n        ])\n      ])\n    ])\n  }\n}\n"
+  }
+}

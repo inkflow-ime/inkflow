@@ -1,0 +1,320 @@
+{
+  "apiVersion": "0.1.0",
+  "capabilities": [
+    "ime.graphics.paths.v1",
+    "ime.metrics.basic.v1",
+    "ime.text.path.v1",
+    "ime.text.typography.v1"
+  ],
+  "enums": {
+    "FillRule": [
+      "NonZero",
+      "EvenOdd"
+    ],
+    "LineCap": [
+      "Butt",
+      "Round",
+      "Square"
+    ]
+  },
+  "exports": {
+    "Path::close": {
+      "codecs": [],
+      "kind": "builder",
+      "params": [],
+      "public": "path.close"
+    },
+    "Path::cubic_to": {
+      "codecs": [
+        "point",
+        "point",
+        "point"
+      ],
+      "kind": "builder",
+      "params": [
+        "c1: Point",
+        "c2: Point",
+        "p: Point"
+      ],
+      "public": "path.cubicTo"
+    },
+    "Path::line_to": {
+      "codecs": [
+        "point"
+      ],
+      "kind": "builder",
+      "params": [
+        "p: Point"
+      ],
+      "public": "path.lineTo"
+    },
+    "Path::move_to": {
+      "codecs": [
+        "point"
+      ],
+      "kind": "builder",
+      "params": [
+        "p: Point"
+      ],
+      "public": "path.moveTo"
+    },
+    "Path::polygon": {
+      "codecs": [
+        "polygon"
+      ],
+      "kind": "builder",
+      "params": [
+        "points: readonly Point[]"
+      ],
+      "public": "path.polygon"
+    },
+    "Path::quad_to": {
+      "codecs": [
+        "point",
+        "point"
+      ],
+      "kind": "builder",
+      "params": [
+        "c: Point",
+        "p: Point"
+      ],
+      "public": "path.quadTo"
+    },
+    "Shape::fill": {
+      "codecs": [
+        "polygon",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "points: readonly Point[]",
+        "color: Ink"
+      ],
+      "public": "draw.fill"
+    },
+    "Shape::fill_crisp": {
+      "codecs": [
+        "polygon",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "points: readonly Point[]",
+        "color: Ink"
+      ],
+      "public": "draw.fillCrisp"
+    },
+    "Shape::fill_path": {
+      "codecs": [
+        "path",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "path: readonly PathOp[]",
+        "color: Ink"
+      ],
+      "public": "draw.fillPath"
+    },
+    "Shape::fill_path_crisp": {
+      "codecs": [
+        "path",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "path: readonly PathOp[]",
+        "color: Ink"
+      ],
+      "public": "draw.fillPathCrisp"
+    },
+    "Shape::fill_path_crisp_with": {
+      "codecs": [
+        "path",
+        "fill_rule",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "path: readonly PathOp[]",
+        "rule: FillRule",
+        "color: Ink"
+      ],
+      "public": "draw.fillPathCrispWith"
+    },
+    "Shape::fill_path_with": {
+      "codecs": [
+        "path",
+        "fill_rule",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "path: readonly PathOp[]",
+        "rule: FillRule",
+        "color: Ink"
+      ],
+      "public": "draw.fillPathWith"
+    },
+    "Shape::line": {
+      "codecs": [
+        "point",
+        "point",
+        "stroke_width",
+        "line_cap",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "a: Point",
+        "b: Point",
+        "width: number",
+        "cap: LineCap",
+        "color: Ink"
+      ],
+      "public": "draw.line"
+    },
+    "Shape::rect": {
+      "codecs": [
+        "rect",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "rect: Rect",
+        "color: Ink"
+      ],
+      "public": "draw.rect"
+    },
+    "Shape::rounded_rect": {
+      "codecs": [
+        "rect",
+        "radius",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "rect: Rect",
+        "radius: number",
+        "color: Ink"
+      ],
+      "public": "draw.roundedRect"
+    },
+    "Shape::rounded_rect_corners": {
+      "codecs": [
+        "rect",
+        "radii",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "rect: Rect",
+        "radii: Radii",
+        "color: Ink"
+      ],
+      "public": "draw.roundedRectCorners"
+    },
+    "Shape::segment": {
+      "codecs": [
+        "point",
+        "point",
+        "stroke_width",
+        "line_cap",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "a: Point",
+        "b: Point",
+        "width: number",
+        "cap: LineCap",
+        "color: Ink"
+      ],
+      "public": "draw.segment"
+    },
+    "Shape::stroke": {
+      "codecs": [
+        "polyline",
+        "stroke_width",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "points: readonly Point[]",
+        "width: number",
+        "color: Ink"
+      ],
+      "public": "draw.stroke"
+    },
+    "Shape::stroke_path": {
+      "codecs": [
+        "path",
+        "stroke_width",
+        "line_cap",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "path: readonly PathOp[]",
+        "width: number",
+        "cap: LineCap",
+        "color: Ink"
+      ],
+      "public": "draw.strokePath"
+    },
+    "Shape::stroke_with": {
+      "codecs": [
+        "polyline",
+        "boolean",
+        "stroke_width",
+        "line_cap",
+        "ink"
+      ],
+      "kind": "builder",
+      "params": [
+        "points: readonly Point[]",
+        "closed: boolean",
+        "width: number",
+        "cap: LineCap",
+        "color: Ink"
+      ],
+      "public": "draw.strokeWith"
+    },
+    "rune_text::measure": {
+      "kind": "manual",
+      "params": "text: string, size: number",
+      "public": "@ime/metrics.measureText",
+      "result": "{ readonly width: number, readonly height: number }"
+    }
+  },
+  "limits": {
+    "coord": 4096,
+    "font_max": 512,
+    "operations": 2048,
+    "points": 32768,
+    "stroke": 64,
+    "text_bytes": 8192,
+    "verbs": 8192
+  },
+  "nodes": {
+    "imeCanvas": {
+      "builder": "paint_canvas",
+      "props": {
+        "ops": "drawing"
+      }
+    },
+    "imePathText": {
+      "builder": "path_text",
+      "props": {
+        "curve": "curve",
+        "ink": "paint",
+        "size": "font_size",
+        "value": "literal"
+      }
+    }
+  },
+  "pins": {
+    "psychoscript": "8e22e3f360341c831c7483b6fa3589da310fd180",
+    "rune": "fe9b5cfd5409a32d66958d3ecad4645197ae2c75"
+  }
+}

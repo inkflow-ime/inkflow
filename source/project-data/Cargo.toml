@@ -1,0 +1,17 @@
+[package]
+name = "inkflow-project-data"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[features]
+view = ["dep:tempfile"]
+
+[dependencies]
+serde_json.workspace = true
+tempfile = {version="3",optional=true}
+sha2 = "0.10"
+
+[target.'cfg(windows)'.dependencies]
+memmap2 = "0.9"

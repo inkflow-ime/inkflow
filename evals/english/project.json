@@ -1,0 +1,15 @@
+{
+  "id":"english_correction",
+  "name":"英文纠错",
+  "entry":"main.js",
+  "files":{"main.js":"export default () => ({})"},
+  "extension":{
+    "modes":{"correct":{"title":"英文纠错","lifetime":"application","default":false}},
+    "actions":{"correct":{"title":"切换英文纠错","key":"Control+Shift+E","toggle":"correct"}}
+  },
+  "input":[
+    {"op":"temporary","scope":{"modes":{"correct":true}},
+     "from":"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+     "lookup":{"resource":"english","lookup":"spell"},"suffix":" ","ends":",.!?;:/()[]{}"}
+  ]
+}

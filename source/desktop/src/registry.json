@@ -1,0 +1,192 @@
+{
+  "window_rule": {
+    "key": "app|class or app|class|exact root title. Class and title are case sensitive. Do not include a live title unless explicitly configured.",
+    "app": "UTF-8 basename, ASCII lowercase, omit .exe, 1-128 bytes. ASCII accepts a-z 0-9 . _ -.",
+    "policy": "Use inherit to keep processing mode, -native to force native candidates, :inline or :panel to override preedit. Omitted fields inherit.",
+    "priority": "application < exact focused class < exact focused class and title",
+    "example": {
+      "editor|Edit": "inherit:panel"
+    }
+  },
+  "settings": {
+    "ui_language": {
+      "title": "界面语言",
+      "type": "string",
+      "default": "auto",
+      "enum": [
+        "auto",
+        "zh-CN",
+        "zh-TW",
+        "en"
+      ]
+    },
+    "output_script": {
+      "title": "中文输出",
+      "type": "string",
+      "default": "simplified",
+      "enum": [
+        "simplified",
+        "traditional"
+      ]
+    },
+    "preedit": {
+      "title": "预编辑位置",
+      "type": "string",
+      "default": "inline",
+      "enum": [
+        "inline",
+        "panel"
+      ],
+      "application": true
+    },
+    "renderer": {
+      "title": "渲染方式",
+      "type": "string",
+      "default": "auto",
+      "enum": [
+        "auto",
+        "native",
+        "cpu",
+        "gpu"
+      ],
+      "application": true
+    },
+    "scheme": {
+      "title": "输入引擎与方案",
+      "type": "string"
+    },
+    "count": {
+      "title": "每页候选数",
+      "type": "integer",
+      "default": 5,
+      "minimum": 1
+    },
+    "chinese": {
+      "title": "中文标点",
+      "type": "boolean",
+      "default": true
+    },
+    "inline": {
+      "title": "简拼与快捷短语混排",
+      "type": "boolean",
+      "default": true
+    },
+    "paired": {
+      "title": "自动配对",
+      "type": "boolean",
+      "default": true,
+      "application": true
+    },
+    "paths": {
+      "title": "保留文件路径",
+      "type": "boolean",
+      "default": true,
+      "application": true
+    },
+    "mixed": {
+      "title": "中英文混输",
+      "type": "boolean",
+      "default": true
+    },
+    "numbers": {
+      "title": "数字后保留半角符号",
+      "type": "boolean",
+      "default": true,
+      "application": true
+    },
+    "smart": {
+      "title": "智能识别输入框",
+      "type": "boolean",
+      "default": true,
+      "application": true
+    },
+    "remember": {
+      "title": "记住每个应用的处理或透传状态",
+      "type": "boolean",
+      "default": true,
+      "application": true
+    },
+    "passthrough": {
+      "title": "默认透传",
+      "type": "boolean",
+      "default": false,
+      "application": true
+    },
+    "reselect": {
+      "title": "允许撤回上屏重选",
+      "type": "boolean",
+      "default": false,
+      "application": true
+    },
+    "learning": {
+      "title": "本地词频学习",
+      "type": "boolean",
+      "default": false
+    },
+    "split": {
+      "title": "按音节显示拼音",
+      "type": "boolean",
+      "default": true
+    }
+  },
+  "shortcuts": {
+    "switch": "切换方案输入与透传",
+    "second": "选择第二候选",
+    "third": "选择第三候选",
+    "private": "切换临时无痕模式",
+    "punct": "切换中英文标点",
+    "width": "切换全半角",
+    "prev": "上一页",
+    "next": "下一页",
+    "first": "以词定字 · 首字",
+    "last": "以词定字 · 末字",
+    "remove": "移除候选 · 连按两次",
+    "expand": "展开或收起候选",
+    "reselect": "撤回上屏重选",
+    "erase_syllable": "删除前一个音节",
+    "syllable_left": "上一个音节",
+    "syllable_right": "下一个音节",
+    "pending": "切换时的拼音"
+  },
+  "collections": {
+    "pack_scopes": {
+      "example": {
+        "项目": {
+          "applications": [
+            "code"
+          ]
+        }
+      },
+      "rules": "按词库名称指定 1–128 个应用标识，null 恢复所有应用。预览后写入须带相同补丁及返回的 revision。删除有限定范围的词库也需预览。"
+    },
+    "packs": {
+      "example": {
+        "项目": {
+          "enabled": true,
+          "entries": [
+            [
+              "xiangmuzhoubao",
+              "项目周报"
+            ]
+          ]
+        }
+      },
+      "rules": "按名称整体替换，null 删除。需要 enabled 开关和非空 entries 列表。每项为 [编码, 词条]，编码 1–64 字节且不含空白和控制字符。可指定 scheme 限定方案并只匹配原码，未指定时也匹配规范读音，词条最多 160 字节。最多 32 个词库，含停用词库合计最多 10000 条，格式化后总计最多 900000 字节。"
+    },
+    "phrases": {
+      "example": {
+        "weekly": "{{date}} 周报{{nl}}本周进展"
+      },
+      "variables": [
+        "date",
+        "time",
+        "weekday",
+        "year",
+        "month",
+        "day",
+        "nl"
+      ],
+      "rules": "编码不含空白和控制字符，1–32 字节，每条上限 160 字节，最多 500 条。null 删除。"
+    }
+  }
+}

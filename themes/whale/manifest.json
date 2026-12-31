@@ -1,0 +1,43 @@
+{
+  "api":5,"entry":"index.tsx",
+  "name": "鲸鱼娘",
+  "height": 108,
+  "fontSize": 17,
+  "weight": 500,
+  "layout": "row",
+  "maxChars": 12,
+  "maxTextWidth": 170,
+  "longLead": true,
+  "center": false,
+  "fps": 20,
+  "assets": [
+    "asleep.png",
+    "blink.png",
+    "idle-low.png",
+    "idle-mid.png",
+    "idle-up.png",
+    "nod.png",
+    "rush-0.png",
+    "rush-1.png",
+    "rush-2.png",
+    "rush-3.png",
+    "sleepy.png",
+    "think-0.png",
+    "think-1.png",
+    "type-down.png",
+    "type-left.png",
+    "type-right.png",
+    "watch-0.png",
+    "yawn.png"
+  ],
+  "artwork": {
+    "author": "InkFlow (based on the original mascot by Dejavu Moe)",
+    "title": "DeepSeek 鲸鱼娘 · 电脑前的鲸鱼娘",
+    "changes": "InkFlow generated 14 desk poses and four frantic typing poses based on the original mascot. The monitor, keyboard and character share one anchor.",
+    "license": "MIT License\n\nCopyright (c) 2026 Dejavu Moe\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+    "sources": [
+      "https://github.com/DejavuMoe/deepseek_wale_girl/blob/2e471f37d66fcc71274946d91f44da09c44fb7ad/gifs/076_watching.gif",
+      "https://github.com/DejavuMoe/deepseek_wale_girl/blob/2e471f37d66fcc71274946d91f44da09c44fb7ad/gifs/053_thinking.gif"
+    ]
+  }
+}

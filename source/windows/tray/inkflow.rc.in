@@ -1,0 +1,34 @@
+#include <windows.h>
+101 ICON "inkflow.ico"
+
+1 VERSIONINFO
+FILEVERSION @version_tuple@
+PRODUCTVERSION @version_tuple@
+FILEOS VOS_NT_WINDOWS32
+#ifdef INKFLOW_TIP
+FILETYPE VFT_DLL
+#else
+FILETYPE VFT_APP
+#endif
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "ProductName", "InkFlow"
+            VALUE "ProductVersion", "@app_version@"
+            VALUE "FileVersion", "@numeric_version@"
+#ifdef INKFLOW_TIP
+            VALUE "FileDescription", "InkFlow TSF Text Service"
+            VALUE "OriginalFilename", "InkFlow-TIP.dll"
+#else
+            VALUE "FileDescription", "InkFlow Desktop"
+            VALUE "OriginalFilename", "InkFlow.exe"
+#endif
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

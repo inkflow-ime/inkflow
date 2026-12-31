@@ -1,0 +1,44 @@
+[workspace]
+default-members = ["lexicon","engine","plugin-client","project-data","core","plugins","services","desktop","ui","sound"]
+members = ["lexicon", "engine", "plugin-client", "project-data", "core", "plugins", "services", "desktop", "ui", "sound", "voice"]
+exclude = ["rune", "psychoscript", "bindings/tools"]
+resolver = "3"
+
+[workspace.package]
+version = "0.18.0"
+edition = "2024"
+publish = false
+license = "MPL-2.0"
+
+[workspace.dependencies]
+serde_json = "1"
+libc = "0.2"
+rune = { path = "rune/crates/rune", default-features = false, features = [
+  "full-runtime", "cpu-boot", "uber-shaders", "text-full", "embedded-fonts"
+] }
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[profile.release]
+panic = "unwind"
+
+# Keep Rune's production GPU instance flags, including on its dependencies.
+# Use its compact release strategy without slowing per-frame geometry and layout.
+[profile.desktop]
+inherits = "release"
+opt-level = "s"
+lto = "thin"
+strip = "symbols"
+
+[profile.desktop.package.rune-motion]
+opt-level = 3
+[profile.desktop.package.rune-paint]
+opt-level = 3
+[profile.desktop.package.rune-layout]
+opt-level = 3
+[profile.desktop.package.rune-shape]
+opt-level = 3
+[profile.desktop.package.rune-svg]
+opt-level = 3

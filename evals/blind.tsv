@@ -1,0 +1,101 @@
+id	domain	pinyin	sentence
+B001	聊天	jin wan zan men qu chi huo guo ba	今晚咱们去吃火锅吧
+B002	聊天	ni dao jia le ji de hui ge xiao xi	你到家了记得回个消息
+B003	聊天	zhou mo yao bu yao qu pa shan	周末要不要去爬山
+B004	聊天	wo ma zuo de hong shao rou te bie xiang	我妈做的红烧肉特别香
+B005	聊天	zui jin tian qi hu leng hu re rong yi gan mao	最近天气忽冷忽热容易感冒
+B006	聊天	bang wo ba kuai di na shang lai ba	帮我把快递拿上来吧
+B007	聊天	zhe bu dian ying kan de wo zhi diao yan lei	这部电影看得我直掉眼泪
+B008	聊天	ni tui jian de ge dan zhen hao ting	你推荐的歌单真好听
+B009	聊天	ming tian zao shang ji de jiao wo qi chuang	明天早上记得叫我起床
+B010	聊天	hai zi zhong yu shui zhao le wo hao lei	孩子终于睡着了我好累
+B011	聊天	zan men hao jiu mei ju le ya	咱们好久没聚了呀
+B012	聊天	wo nv er te bie ai he zhe jia nai cha	我女儿特别爱喝这家奶茶
+B013	聊天	ni xian mang ba zan men hui tou liao	你先忙吧咱们回头聊
+B014	聊天	sheng ri kuai le zhu ni tian tian kai xin	生日快乐祝你天天开心
+B015	聊天	wo ba yao shi wang zai ban gong shi le	我把钥匙忘在办公室了
+B016	聊天	wan shang shi pin de shi hou zai shuo	晚上视频的时候再说
+B017	聊天	ni bie lao ao ye dui shen ti bu hao	你别老熬夜对身体不好
+B018	聊天	wo gang liu wan gou hui lai	我刚遛完狗回来
+B019	聊天	zhe dao cai de zuo fa fa wo kan kan	这道菜的做法发我看看
+B020	聊天	you kong lai wo jia chang chang xin cai	有空来我家尝尝新菜
+B021	办公	qing ba hui yi ji yao fa gei wo	请把会议纪要发给我
+B022	办公	zhe fen bao gao ming tian jiu yao jiao	这份报告明天就要交
+B023	办公	hui yi shi yi jing yu ding hao le	会议室已经预订好了
+B024	办公	ma fan ba he tong chong xin he dui	麻烦把合同重新核对
+B025	办公	xiang mu jin du xu yao jia kuai	项目进度需要加快
+B026	办公	wo xian qu da yin cai liao	我先去打印材料
+B027	办公	ling dao rang wo gen jin zhe ge ke hu	领导让我跟进这个客户
+B028	办公	bao xiao dan ju ji de tie zheng qi	报销单据记得贴整齐
+B029	办公	xia wu kai bu men li hui bie chi dao	下午开部门例会别迟到
+B030	办公	zhe ge fang an hai xu yao zai wan shan	这个方案还需要再完善
+B031	办公	you jian wo yi jing hui fu le	邮件我已经回复了
+B032	办公	qing ba biao ge tian wan zheng zai ti jiao	请把表格填完整再提交
+B033	办公	ke hu dui bao jia you xie yi wen	客户对报价有些疑问
+B034	办公	ben zhou de gong zuo zong jie xie hao le	本周的工作总结写好了
+B035	办公	ma fan bang wo yue ge hui yi shi	麻烦帮我约个会议室
+B036	办公	shen pi liu cheng zou dao na bu le	审批流程走到哪步了
+B037	办公	ba fa piao sao miao jian fa wo you xiang	把发票扫描件发我邮箱
+B038	办公	xin tong shi jin tian lai bao dao	新同事今天来报到
+B039	办公	ji de ti qian ce shi tou ying she bei	记得提前测试投影设备
+B040	办公	he tong gai zhang hou ji hui zong bu	合同盖章后寄回总部
+B041	出行	dao hang xian shi qian fang lu duan yong du	导航显示前方路段拥堵
+B042	出行	di tie mo ban che kuai gan bu shang le	地铁末班车快赶不上了
+B043	出行	bang wo kan xia hang ban dong tai	帮我看下航班动态
+B044	出行	gao tie piao yi jing mai hao le	高铁票已经买好了
+B045	出行	chu men ji de dai yu san	出门记得带雨伞
+B046	出行	zhe tiao lu zheng zai shi gong rao xing ba	这条路正在施工绕行吧
+B047	出行	da che dao ji chang yao duo jiu	打车到机场要多久
+B048	出行	jing qu yan tu dou shi lv se de cha yuan	景区沿途都是绿色的茶园
+B049	出行	ji de ti qian ban li zhi ji	记得提前办理值机
+B050	出行	xing li xiang de lun zi huai le	行李箱的轮子坏了
+B051	出行	gong jiao ka wang zai jia li le	公交卡忘在家里了
+B052	出行	gao su shang kai che zhu yi an quan	高速上开车注意安全
+B053	出行	wo xiang ding kao chuang de zuo wei	我想订靠窗的座位
+B054	出行	jing qu men piao ke yi wang shang yu yue	景区门票可以网上预约
+B055	出行	huo che wan dian le nai xin deng deng	火车晚点了耐心等等
+B056	出行	ba hu zhao he qian zheng fang hao	把护照和签证放好
+B057	出行	shu jia da suan qu hai bian lv you fang song	暑假打算去海边旅游放松
+B058	出行	hou che shi li you chong dian cha zuo	候车室里有充电插座
+B059	出行	qi che shang ban neng duan lian shen ti	骑车上班能锻炼身体
+B060	出行	dao le mu di di gei wo bao ping an	到了目的地给我报平安
+B061	技术	fu wu qi jin wan yao chong qi wei hu	服务器今晚要重启维护
+B062	技术	zhe duan dai ma you ge yin cang que xian	这段代码有个隐藏缺陷
+B063	技术	shu ju ku cha xun su du tai man le	数据库查询速度太慢了
+B064	技术	ji de ti jiao qian xian pao ce shi	记得提交前先跑测试
+B065	技术	jie kou fan hui de shu ju ge shi bu dui	接口返回的数据格式不对
+B066	技术	ba ri zhi ji bie tiao dao tiao shi mo shi	把日志级别调到调试模式
+B067	技术	wang luo yan chi you dian gao	网络延迟有点高
+B068	技术	xin ban ben xiu fu le beng kui wen ti	新版本修复了崩溃问题
+B069	技术	huan cun mei qing dao zhi ye mian yi chang	缓存没清导致页面异常
+B070	技术	quan xian bu zu wu fa bao cun wen jian	权限不足无法保存文件
+B071	技术	ba fen zhi he bing dao zhu gan shang	把分支合并到主干上
+B072	技术	nei cun zhan yong chi xu wang shang zhang	内存占用持续往上涨
+B073	技术	jia mi chuan shu geng an quan xie	加密传输更安全些
+B074	技术	rong qi qi dong shi bai cha xia yuan yin	容器启动失败查下原因
+B075	技术	bei fen jiao ben mei tian zi dong zhi xing	备份脚本每天自动执行
+B076	技术	qian duan xuan ran you dian ka dun	前端渲染有点卡顿
+B077	技术	ba pei zhi xiang gai cheng mo ren zhi	把配置项改成默认值
+B078	技术	zhe ge ce lve lve wei fu za xu yao jian hua	这个策略略微复杂需要简化
+B079	技术	fang huo qiang lan jie le yi chang qing qiu	防火墙拦截了异常请求
+B080	技术	sheng ji yi lai hou bian yi bao cuo	升级依赖后编译报错
+B081	长句	ma fan ni ba zuo tian tao lun de fang an zheng li cheng wen dang fa dao qun li gei da jia kan kan	麻烦你把昨天讨论的方案整理成文档发到群里给大家看看
+B082	长句	zhe ci chu chai de xing cheng an pai de bi jiao jin cou xi wang da jia ti qian zuo hao zhun bei	这次出差的行程安排得比较紧凑希望大家提前做好准备
+B083	长句	zui jin xiang mu jin zhan bu tai shun li wo men da suan chong xin ping gu feng xian zai zuo jue ding	最近项目进展不太顺利我们打算重新评估风险再做决定
+B084	长句	chu men zai wai ji de zhao gu hao zi ji yu dao shi qing bie zhao ji man man xiang ban fa jie jue	出门在外记得照顾好自己遇到事情别着急慢慢想办法解决
+B085	长句	deng zhe bo mang wan zan men zhao ge an jing de di fang hao hao liao liao zui jin fa sheng de shi qing	等这波忙完咱们找个安静的地方好好聊聊最近发生的事情
+B086	长句	bao hu sen lin zi yuan neng gou jian shao shui tu liu shi bing gai shan sheng tai huan jing	保护森林资源能够减少水土流失并改善生态环境
+B087	长句	sheng huo la ji fen lei hui shou you zhu yu jie yue zi yuan jiang di wu ran pai fang	生活垃圾分类回收有助于节约资源降低污染排放
+B088	长句	jian shao yi ci xing su liao zhi pin de shi yong ke yi huan jie hai yang sheng tai ya li	减少一次性塑料制品的使用可以缓解海洋生态压力
+B089	长句	ding qi ti jian you zhu yu zao qi fa xian ji bing bing ti gao zhi yu de ji hui	定期体检有助于早期发现疾病并提高治愈的机会
+B090	长句	jun heng yin shi he gui lv zuo xi neng gou you xiao zeng qiang shen ti mian yi neng li	均衡饮食和规律作息能够有效增强身体免疫能力
+B091	长句	yi hu ren yuan nai xin gou tong ke yi jian qing huan zhe jin zhang jiao lv de qing xu	医护人员耐心沟通可以减轻患者紧张焦虑的情绪
+B092	长句	jian chi you yang yun dong neng gou gai shan xin fei gong neng bing ti sheng shen ti nai li	坚持有氧运动能够改善心肺功能并提升身体耐力
+B093	长句	bi sai zhi qian chong fen re shen ke yi you xiao jiang di ji rou la shang de feng xian	比赛之前充分热身可以有效降低肌肉拉伤的风险
+B094	长句	tuan dui xie zuo he zhan shu pei he shi qiu lei bi sai huo sheng de guan jian yin su	团队协作和战术配合是球类比赛获胜的关键因素
+B095	长句	liang hao yue du xi guan de pei yang xu yao jia ting he xue xiao de gong tong yin dao	良好阅读习惯的培养需要家庭和学校的共同引导
+B096	长句	jiao shi ying dang zun zhong xue sheng cha yi bing cai yong duo yang hua de jiao xue fang fa	教师应当尊重学生差异并采用多样化的教学方法
+B097	长句	pi pan xing si wei xun lian neng gou bang zhu xue sheng du li fen xi fu za wen ti	批判性思维训练能够帮助学生独立分析复杂问题
+B098	长句	ke xue jia tong guo fan fu shi yan yan zheng jia she bu duan tui dong zhi shi jin bu	科学家通过反复实验验证假设不断推动知识进步
+B099	长句	tian wen guan ce ji shu de jin bu rang ren lei geng jia shen ru de li jie yu zhou	天文观测技术的进步让人类更加深入地理解宇宙
+B100	长句	ji yin bian ji yan jiu wei yi chuan ji bing de zhi liao ti gong le xin de si lu	基因编辑研究为遗传疾病的治疗提供了新的思路

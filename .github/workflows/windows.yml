@@ -1,0 +1,136 @@
+name: Windows x64
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      sign:
+        description: Rebuild a signed candidate on the protected private signing runner
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  PYTHONUTF8: '1'
+  CARGO_BUILD_JOBS: '4'
+  CARGO_OUTPUTS: |
+    build/windows/msvc/platform
+    build/windows/msvc/shared
+
+jobs:
+  preview:
+    name: MSVC build and packaging
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: windows-2025
+    timeout-minutes: 120
+    steps:
+      - name: Reject signing requests outside trusted main
+        if: inputs.sign && (github.ref != 'refs/heads/main' || !github.event.repository.private)
+        run: throw 'Signing requires a private repository and the main branch.'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Set Windows version from the release tag
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: python -B source/windows/release/publish.py prepare
+      - name: Install Rust MSVC and NSIS
+        run: |
+          $rust = (Get-Content source/pins.json -Raw | ConvertFrom-Json).rust
+          rustup toolchain install "$rust-x86_64-pc-windows-msvc" --profile minimal
+          if ($LASTEXITCODE) { throw 'Rust toolchain installation failed' }
+          choco install nsis --yes --no-progress
+      - name: Restore Cargo build outputs
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: windows-msvc-v1-${{ hashFiles('source/Cargo.lock', 'source/windows/Cargo.lock', 'source/pins.json') }}
+          path: ${{ env.CARGO_OUTPUTS }}
+      - name: Build the Windows distribution
+        run: |
+          ./build.ps1
+          ./build.ps1 -Voice
+      - name: Save Cargo build outputs
+        if: >-
+          !cancelled() && github.ref == 'refs/heads/main' &&
+          steps.cargo-cache.outputs.cache-hit != 'true' &&
+          steps.cargo-cache.outputs.cache-primary-key != '' &&
+          hashFiles('build/windows/msvc/bin/InkFlow-Dict.exe') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+          path: ${{ env.CARGO_OUTPUTS }}
+      - name: Check release metadata and preview release notes
+        run: python -B source/windows/release/publish.py check build/dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: inkflow-windows-x64-preview-${{ github.sha }}
+          path: |
+            build/dist/InkFlow-Windows11-x64-*
+            build/dist/InkFlow-*-windows-x86_64-Voice.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    name: Publish Windows release
+    needs: preview
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: source/windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: inkflow-windows-x64-preview-${{ github.sha }}
+          path: dist
+      - name: Verify and publish the Windows files
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -B source/windows/release/publish.py publish dist
+
+  candidate:
+    name: Signed candidate
+    needs: preview
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.sign &&
+      github.ref == 'refs/heads/main' && github.event.repository.private
+    environment: windows-signing
+    runs-on: [self-hosted, Windows, X64, inkflow-signing]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rebuild sources with the runner's signing key
+        env:
+          INKFLOW_SIGN_THUMBPRINT: ${{ vars.INKFLOW_SIGN_THUMBPRINT }}
+          INKFLOW_TIMESTAMP_URL: ${{ vars.INKFLOW_TIMESTAMP_URL }}
+        run: |
+          ./build.ps1 -Sign
+          $version = (Get-Content source/windows/version.json -Raw | ConvertFrom-Json).version
+          "PACKAGE_DIR=build/dist/signed/$version" >> $env:GITHUB_ENV
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: inkflow-windows-x64-signed-${{ github.sha }}
+          path: ${{ env.PACKAGE_DIR }}/InkFlow-Windows11-x64-*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

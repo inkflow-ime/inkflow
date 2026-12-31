@@ -1,0 +1,11 @@
+{
+  "id":"editor",
+  "name":"修订与排版",
+  "entry":"main.js",
+  "files":{
+    "main.js":"export default () => ({})",
+    "edit.ts":"if(input.includes('[锁定]')) return {reject:true}; const text=input.split('初稿').join('修订稿').trim(); return {text,alternatives:input.includes('初稿')?[input.split('初稿').join('草案')]:[],note:text===input?'保留原文':'已整理草稿标记和首尾空格'}"
+  },
+  "jobs":{"edit":"edit.ts"},
+  "input":[{"op":"writer","to":"edit","order":-1}]
+}
