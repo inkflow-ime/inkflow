@@ -10,15 +10,20 @@ InkFlow 是一款可编程的中文输入法，支持离线全拼、五种双拼
 
 ## 开始使用
 
-| 平台 | 支持范围 |
-| --- | --- |
-| [Ubuntu 26.04 x86_64](docs/INSTALL.md#fcitx5) | 推荐 Fcitx5 5.1.19 及以上。GNOME Shell 50 Wayland 支持 Rune 候选窗 |
-| [IBus 预览](docs/INSTALL.md#ibus) | 系统候选窗，键盘选词 |
-| [Windows 11 x64 开发预览](docs/INSTALL.md#windows) | 默认未签名，尚未完成实机验收 |
+当前为 [v0.1.0-beta.1 预览版](https://github.com/inkflow-ime/inkflow/releases/tag/v0.1.0-beta.1)。先看系统要求，再任选一种方式安装。
 
-[下载发布包](https://github.com/inkflow-ime/inkflow/releases) · [日常使用](docs/GUIDE.md) · [个性化](docs/CUSTOMIZATION.md) · [Agent Skill](skills/inkflow/SKILL.md) · [Agent CLI](docs/AI.md) · [排查问题](docs/TROUBLESHOOTING.md)
+- **Ubuntu 26.04 x86_64** · 推荐 [Fcitx5](docs/INSTALL.md#fcitx5)，也可选 [IBus 预览版](docs/INSTALL.md#ibus)。
+- **[Windows 11 x64](docs/INSTALL.md#windows)** · 安装包未签名，尚未完成实机验收。
 
-[安装、更新与卸载](docs/INSTALL.md) · npm 发布后可用 `npx --yes @inkflow-ime/cli@beta install`。安装后独立运行，默认自动下载更新，确认后安装。
+| 操作 | [GitHub Release](https://github.com/inkflow-ime/inkflow/releases) | [npx](https://www.npmjs.com/package/@inkflow-ime/cli)（Node.js 22.14+） |
+| --- | --- | --- |
+| 安装 | Ubuntu 解压后运行 `bash install.sh`，Windows 双击 Setup.exe | `npx --yes @inkflow-ime/cli@beta install` |
+| 更新 | 下载新版安装包，再次运行安装程序 | `npx --yes @inkflow-ime/cli@beta update` |
+| 卸载 | Ubuntu 在解压目录运行 `bash uninstall.sh`，Windows 在“已安装的应用”中卸载 | `npx --yes @inkflow-ime/cli@beta uninstall` |
+
+两种方式可混用。IBus 初装需追加 `--ibus`。默认自动下载更新，确认后安装。卸载保留个人数据。
+
+[安装指南](docs/INSTALL.md) · [日常使用](docs/GUIDE.md) · [个性化](docs/CUSTOMIZATION.md) · [Agent Skill](skills/inkflow/SKILL.md) · [Agent CLI](docs/AI.md) · [排查问题](docs/TROUBLESHOOTING.md)
 
 ## 自定义输入
 
