@@ -105,6 +105,17 @@ fn semantics(book: &V, id: &str) -> Result<V> {
     }
     Ok(json!(parts))
 }
+pub(super) fn check_publication(book: &V) -> Result<()> {
+    ensure!(
+        book.to_string().len() <= 1_000_000,
+        operations::Issue::new(
+            "catalog_limit",
+            "scheme",
+            "Reduce the scheme catalog to 1000000 bytes."
+        )
+    );
+    check_book(book)
+}
 pub(super) fn check_book(book: &V) -> Result<()> {
     let items = book["items"].as_object().context("个人方案目录无效")?;
     let active = book["selected"].as_str().context("个人方案选择无效")?;
@@ -184,7 +195,11 @@ impl Store {
         let unique = ids.iter().collect::<std::collections::BTreeSet<_>>();
         ensure!(
             ids.len() == unique.len() && ids.len() >= (if join { 2 } else { 1 }) && ids.len() <= 64,
-            operations::Failure("invalid_request")
+            operations::Issue::new(
+                "invalid_request",
+                "ids",
+                "Use distinct installed scheme IDs, 2–64 to join or 1–64 to leave."
+            )
         );
         let mut next = before.clone();
         let group = hash(&json!([ids, timestamp().to_string()]));
@@ -199,7 +214,7 @@ impl Store {
                 m.remove(id);
             }
         }
-        check_book(&next)?;
+        check_publication(&next)?;
         if preview {
             return Ok(json!({"members":ids,"join":join,"merge_history":false}));
         }
@@ -377,16 +392,7 @@ impl Store {
         scheme: Option<&str>,
         theme: Option<&str>,
         revision: &str,
-    ) -> Result<V> {
-        self.bind(app, scheme, theme, revision, true)
-    }
-    fn bind(
-        &self,
-        app: &str,
-        scheme: Option<&str>,
-        theme: Option<&str>,
-        revision: &str,
-        remote: bool,
+        preview: bool,
     ) -> Result<V> {
         let _guard = self.lock()?;
         ensure!(valid_app(app), "无效应用标识");
@@ -417,7 +423,10 @@ impl Store {
                 after["bindings"][app]["values"] = v.clone();
             }
         }
-        self.publish_program(&before, &after, remote, false, &V::Null)
+        if preview {
+            return self.preview_selection(&after, &self.locked_plugins()?);
+        }
+        self.publish_program(&before, &after, true, false, &V::Null)
     }
 
     // Stage related works under the same lock, history entry and publication journal.
@@ -510,8 +519,7 @@ impl Store {
         undo: bool,
         linked: &V,
     ) -> Result<V> {
-        check_book(after)?;
-        ensure!(after.to_string().len() <= 1_000_000, "方案目录过大");
+        check_publication(after)?;
         let mut settings = self.program_settings()?;
         let id = after["selected"].as_str().unwrap();
         let selection_changed = before["selected"] != after["selected"];
@@ -565,10 +573,10 @@ impl Store {
         after: &V,
         remote: bool,
         linked: &V,
+        preview: bool,
     ) -> Result<V> {
         check_book(before)?;
-        check_book(after)?;
-        ensure!(after.to_string().len() <= 1_000_000, "方案目录过大");
+        check_publication(after)?;
         let current = self.book()?;
         let mut next = current.clone();
         if before["selected"] != after["selected"] {
@@ -618,25 +626,27 @@ impl Store {
                     .as_object_mut()
                     .context("无效历史方案")?
                     .remove("version");
-                self.validate_scheme(&restored)?;
+                self.validate_manifest(&restored)?;
+                self.validate_scheme_runtime(&restored, preview)?;
                 items.insert(id.clone(), before["items"][id].clone());
             }
         }
+        if preview {
+            check_publication(&next)?;
+            let (mut prefs, _) = self.linked_shortcuts(linked, true, remote)?;
+            prefs["settings"]["scheme"] = next["selected"].clone();
+            if let Some(theme) = linked.get("theme") {
+                let active = self.current()?;
+                ensure!(
+                    themes::revision(&active, &self.files(&active)?) == theme["after"],
+                    operations::Failure("conflict")
+                );
+            }
+            return self.preview_routes(&prefs, &next, &self.locked_plugins()?);
+        }
         self.publish_program(&current, &next, remote, true, linked)
     }
-    pub fn select_program(
-        &self,
-        id: &str,
-        revision: &str,
-        remove: bool,
-        remote: bool,
-    ) -> Result<V> {
-        let _guard = self.lock()?;
-        let book = self.book()?;
-        ensure!(
-            revision == revision_of(&book, &self.program_settings()?),
-            "方案已变化，请重新读取"
-        );
+    pub(super) fn program_selection(&self, book: &V, id: &str, remove: bool) -> Result<V> {
         ensure!(
             (!remove && known(&book["items"], id)) || book["items"].get(id).is_some(),
             "个人方案不存在"
@@ -649,16 +659,35 @@ impl Store {
                 m.remove(id);
             }
             ensure!(next["selected"] != id, "请先切换当前方案");
-            for (app, binding) in book["bindings"].as_object().unwrap() {
-                ensure!(binding["scheme"] != id, "请先解除应用 {app} 的方案绑定");
+            for binding in book["bindings"].as_object().unwrap().values() {
+                ensure!(binding["scheme"] != id, "scheme_bound");
             }
-            for (name, pack) in self.prefs()?["packs"].as_object().unwrap() {
-                ensure!(pack["scheme"] != id, "请先解除词库 {name} 的方案绑定");
+            for pack in self.prefs()?["packs"].as_object().unwrap().values() {
+                ensure!(pack["scheme"] != id, "scheme_pack_in_use");
             }
         } else {
             next["selected"] = json!(id);
         }
-        self.publish_program(&book, &next, remote, false, &V::Null)
+        Ok(next)
+    }
+    pub fn select_program(
+        &self,
+        id: &str,
+        revision: &str,
+        remove: bool,
+        preview: bool,
+    ) -> Result<V> {
+        let _guard = self.lock()?;
+        let book = self.book()?;
+        ensure!(
+            revision == revision_of(&book, &self.program_settings()?),
+            "方案已变化，请重新读取"
+        );
+        let next = self.program_selection(&book, id, remove)?;
+        if preview {
+            return self.preview_selection(&next, &self.locked_plugins()?);
+        }
+        self.publish_program(&book, &next, true, false, &V::Null)
     }
 
     // Build without holding the preferences lock. Only publish if the
@@ -685,7 +714,11 @@ impl Store {
             revision_of(&before, &self.program_settings()?) == revision,
             "方案已变化，请重新读取"
         );
-        let id = patch["id"].as_str().context("缺少方案 ID")?;
+        let id = patch["id"].as_str().context(operations::Issue::new(
+            "missing_field",
+            "scheme.id",
+            "Use an installed scheme ID.",
+        ))?;
         let mut next = before.clone();
         ensure!(
             patch.as_object().is_some_and(|m| m
@@ -708,8 +741,19 @@ impl Store {
         if target.get("values").is_none() {
             target["values"] = json!({});
         }
-        for (k, v) in patch["values"].as_object().context("缺少参数")? {
-            ensure!(old["options"].get(k).is_some(), "未知参数 {k}");
+        for (k, v) in patch["values"].as_object().context(operations::Issue::new(
+            "missing_field",
+            "scheme.values",
+            "Provide an object of option values from project read.",
+        ))? {
+            ensure!(
+                old["options"].get(k).is_some(),
+                operations::Issue::new(
+                    "unknown_field",
+                    operations::Issue::key("scheme.values", k),
+                    "Choose an option from project read."
+                )
+            );
             if v.is_null() {
                 target["values"].as_object_mut().unwrap().remove(k);
             } else {
@@ -729,7 +773,7 @@ impl Store {
             target.as_object_mut().unwrap().remove("version");
             target["version"] = json!(hash(target));
         }
-        check_book(&next)?;
+        check_publication(&next)?;
         if preview {
             let plugins = plugin_source::directory(&self.home, self.plugin_index()?)
                 .map_err(anyhow::Error::msg)?;
@@ -739,6 +783,51 @@ impl Store {
             );
         }
         self.publish_program(&before, &next, remote, false, &V::Null)
+    }
+    pub(super) fn prepare_scheme(&self, source: &mut V, previous: &V) -> Result<()> {
+        let id = source["id"].as_str().context(operations::Issue::new(
+            "missing_field",
+            "scheme.id",
+            "Provide a unique scheme identifier.",
+        ))?;
+        ensure!(
+            key(id) && schemes::find(id).is_none(),
+            operations::Issue::new(
+                "invalid_scheme",
+                "scheme.id",
+                "Choose a valid personal ID distinct from all bundled schemes."
+            )
+        );
+        if let Some(v) = previous.get("values") {
+            source["values"] = v.clone();
+            inkflow_project_data::schemes::option_values(&source)
+                .map_err(|_| operations::Failure("incompatible_options"))?;
+        }
+        ensure!(
+            source["license"]
+                .as_str()
+                .is_some_and(|s| !s.trim().is_empty()),
+            "请声明方案许可"
+        );
+        ensure!(
+            serde_json::to_vec(&source)?.len() <= 512000,
+            "个人方案超过 512 KB"
+        );
+        self.validate_manifest(source)
+    }
+
+    pub(super) fn with_scheme(before: &V, source: V, activate: bool) -> Result<V> {
+        let id = source["id"].as_str().context("missing_id")?;
+        let mut next = before.clone();
+        if before["items"][id].is_null() {
+            next["installs"][id] = json!(hash(&json!([id, timestamp().to_string()])));
+        }
+        next["items"][id] = source.clone();
+        next["items"][id]["version"] = json!(hash(&source));
+        if activate {
+            next["selected"] = json!(id)
+        }
+        Ok(next)
     }
     pub(super) fn deploy_scheme(
         &self,
@@ -763,32 +852,9 @@ impl Store {
             .to_owned();
         let id = name.as_str();
         let previous = &before["items"][id];
-        if let Some(v) = previous.get("values") {
-            source["values"] = v.clone();
-            inkflow_project_data::schemes::option_values(&source)
-                .map_err(|_| anyhow::anyhow!("旧参数与新版不相容，请先重置参数"))?;
-        }
-        ensure!(
-            source["license"]
-                .as_str()
-                .is_some_and(|s| !s.trim().is_empty()),
-            "请声明方案许可"
-        );
-        self.validate_scheme(&source)?;
-        ensure!(
-            serde_json::to_vec(&source)?.len() <= 512000,
-            "个人方案超过 512 KB"
-        );
-        inkflow_project_data::schemes::validate(&source).map_err(anyhow::Error::msg)?;
-        let mut next = before.clone();
-        if previous.is_null() {
-            next["installs"][id] = json!(hash(&json!([id, timestamp().to_string()])));
-        }
-        next["items"][id] = source.clone();
-        next["items"][id]["version"] = json!(hash(&source));
-        if activate {
-            next["selected"] = json!(id)
-        }
+        self.prepare_scheme(&mut source, previous)?;
+        self.validate_scheme_runtime(&source, false)?;
+        let next = Self::with_scheme(&before, source, activate)?;
         let _guard = self.lock()?;
         ensure!(
             revision_of(&self.book()?, &self.program_settings()?) == revision,

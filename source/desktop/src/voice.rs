@@ -75,6 +75,25 @@ fn unpack(req: &VoiceInstall, dest: &Path) -> Result<u64> {
 }
 
 // Before the marker is removed, an interruption always restores the previous set.
+fn managed_files(root: &Path) -> Result<Vec<String>> {
+    let previous = voice::manifest(root);
+    let mut old = vec![];
+    for name in paths() {
+        let target = safe(root, &name)?;
+        if target.try_exists()? {
+            ensure!(
+                target.is_file()
+                    && previous
+                        .as_ref()
+                        .is_some_and(|v| name == "voice.json" || v["files"].get(&name).is_some()),
+                Failure("unmanaged_component_file")
+            );
+            old.push(name);
+        }
+    }
+    Ok(old)
+}
+
 fn recover(root: &Path, tx: &Path) -> Result<()> {
     if !tx.try_exists()? {
         return Ok(());
@@ -104,6 +123,10 @@ fn recover(root: &Path, tx: &Path) -> Result<()> {
 }
 impl Store {
     pub(crate) fn voice_change(&self, req: Option<VoiceInstall>, preview: bool) -> Result<V> {
+        ensure!(
+            req.as_ref().is_none_or(|r| r.trust_native),
+            Failure("native_trust_required")
+        );
         let root = self.active_root();
         // Decompression, validation and hashing must not hold the profile lock.
         let temp = tempfile::tempdir_in(&self.home)?;
@@ -127,14 +150,13 @@ impl Store {
             .collect();
 
         let report = json!({"download_bytes":req.as_ref().and_then(|r|r.path.metadata().ok().map(|m|m.len())),"before":status,"installed_bytes":size,"users":users,"recovery":tx.exists(),"signature":"unverified","native":true,"microphone_granted":false});
+        ensure!(req.is_some() || users.is_empty(), Failure("voice_in_use"));
         if preview {
+            if !tx.try_exists()? {
+                managed_files(root)?;
+            }
             return Ok(report);
         }
-        ensure!(
-            req.as_ref().is_none_or(|r| r.trust_native),
-            Failure("native_trust_required")
-        );
-        ensure!(req.is_some() || users.is_empty(), Failure("voice_in_use"));
         let work = if cfg!(windows) {
             self.home.with_file_name("work")
         } else {
@@ -148,21 +170,7 @@ impl Store {
             .open(work.join("microphone.lock"))?;
         mic.try_lock().map_err(|_| Failure("voice_busy"))?;
         recover(root, &tx)?;
-        let previous = voice::manifest(root);
-        let mut old = vec![];
-        for name in paths() {
-            let target = safe(root, &name)?;
-            if target.try_exists()? {
-                ensure!(
-                    target.is_file()
-                        && previous.as_ref().is_some_and(
-                            |v| name == "voice.json" || v["files"].get(&name).is_some()
-                        ),
-                    Failure("unmanaged_component_file")
-                );
-                old.push(name);
-            }
-        }
+        let old = managed_files(root)?;
         fs::create_dir(&tx).map_err(|_| Failure("administrator_required"))?;
         put(&tx.join("owner"), "InkFlow voice")?;
         let result = (|| -> Result<()> {

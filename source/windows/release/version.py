@@ -1,32 +1,36 @@
-"""One Windows release tag determines the package and PE versions."""
+"""Read the workspace version without mutating a checkout."""
+
 import json
 from pathlib import Path
 import re
+import tomllib
 
-VERSION_FILE = Path(__file__).resolve().parents[1] / "version.json"
-NUMBER = r"(?:0|[1-9][0-9]*)"
-IDENTIFIERS = r"[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*"
-TAG = re.compile(rf"v({NUMBER}\.{NUMBER}\.{NUMBER})(?:-({IDENTIFIERS}))?(?:\+{IDENTIFIERS})?")
+SOURCE = Path(__file__).resolve().parents[2]
+NUMBER = r"(0|[1-9][0-9]{0,4})"
+TAG = re.compile(rf"v{NUMBER}\.{NUMBER}\.{NUMBER}(?:-beta\.([1-9][0-9]{{0,4}}))?")
 
 
 def parse_tag(tag):
     match = TAG.fullmatch(tag)
     if not match:
-        raise ValueError(f"Expected a version tag such as v1.2.3 or v1.2.3-rc.1, got {tag!r}")
-    core, suffix = match.groups()
-    parts = suffix.split(".") if suffix else []
-    if any(p.isdigit() and len(p) > 1 and p.startswith("0") for p in parts):
-        raise ValueError("Numeric prerelease identifiers cannot have leading zeros")
-    revision = parts[-1] if parts and parts[-1].isdigit() else "0"
-    file_version = f"{core}.{revision}"
-    if any(int(n) > 65535 for n in file_version.split(".")):
-        raise ValueError("Windows file version components must be in 0..65535")
-    return {"version": tag[1:], "fileVersion": file_version}, bool(suffix)
+        raise ValueError("Expected vX.Y.Z or vX.Y.Z-beta.N")
+    parts = [int(n) for n in match.groups()[:3]]
+    beta = match[4]
+    if max(parts) > 65535 or (beta and int(beta) >= 65535):
+        raise ValueError("Version exceeds PE limits")
+    return {
+        "version": tag[1:],
+        "fileVersion": ".".join(map(str, [*parts, beta or 65535])),
+    }, bool(beta)
 
 
 def versions():
-    tag = "v" + json.loads(VERSION_FILE.read_text(encoding="utf-8"))["version"]
-    return parse_tag(tag)[0]
+    return parse_tag(
+        "v"
+        + tomllib.loads((SOURCE / "Cargo.toml").read_text("utf8"))["workspace"][
+            "package"
+        ]["version"]
+    )[0]
 
 
 if __name__ == "__main__":

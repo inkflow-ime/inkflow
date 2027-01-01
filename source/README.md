@@ -7,7 +7,7 @@
 | Linux x86_64 | `bash build.sh` | [依赖、局部编译和缓存](linux/README.md#从源码重新构建) |
 | Windows 11 x64 | `./build.ps1` | [MSVC 构建](windows/README.md#从源码构建) · [签名与验收](https://github.com/inkflow-ime/inkflow/blob/main/source/windows/release/README.md) |
 
-中间产物在 `build/linux/` 和 `build/windows/`，安装包在 `build/dist/`。Linux 版本取自 [Cargo.toml](Cargo.toml)，Windows 取自版本标签或 `windows/version.json`。
+中间产物在 `build/linux/` 和 `build/windows/`，安装包在 `build/dist/`。两端、发布标签和 npm 共用 [Cargo.toml](Cargo.toml) 中的工作区版本。语音包单独版本化。
 
 ## 模块
 

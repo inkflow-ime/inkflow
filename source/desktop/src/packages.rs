@@ -107,6 +107,7 @@ pub(super) fn plugin_package(
     ensure!(manifest.len() <= 4_800_000, "manifest_limit");
     let p = operations::parse(&manifest)?;
     drop(manifest);
+    crate::plugins::check_id(&p["id"])?;
     validate_refs(Path::new(""), &p, false)?;
     for (_, r) in p["resources"].as_object().into_iter().flatten() {
         if let Some(data) = files.get(&format!("objects/{}", r["sha256"].as_str().unwrap())) {
@@ -210,7 +211,7 @@ impl Store {
         {
             let _lock = self.lock()?;
             let b = self.plugin_index()?;
-            ensure!(plugin_source::digest_json(&b) == rev, "revision_conflict");
+            crate::plugins::check_revision(&plugin_source::digest_json(&b), rev)?;
             ensure!(
                 self.delivery["local_id"]==p["id"] || b["items"]
                     .get(p["id"].as_str().context("invalid_id")?)

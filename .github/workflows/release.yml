@@ -1,0 +1,254 @@
+name: InkFlow distribution
+on:
+  push:
+    branches: [main]
+    tags: ['v*', 'voice-v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      resume:
+        description: Original release run ID (empty for build only)
+        type: string
+      candidate:
+        description: Approved candidate.sha256 digest, required for resume
+        type: string
+      voice:
+        type: boolean
+        description: Build optional voice packages only
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: inkflow-${{ (github.ref_type == 'tag' || inputs.resume) && 'publication' || github.ref }}
+  cancel-in-progress: false
+env:
+  PYTHONUTF8: '1'
+  INKFLOW_RELEASE_KEY: ${{ vars.INKFLOW_RELEASE_KEY }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    if: github.event.deleted != true
+    outputs:
+      voice: ${{ steps.source.outputs.voice }}
+      tag: ${{ steps.source.outputs.tag }}
+      sha: ${{ steps.source.outputs.sha }}
+      run: ${{ steps.source.outputs.run }}
+      publish: ${{ steps.source.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESUME: ${{ inputs.resume }}
+          DIGEST: ${{ inputs.candidate }}
+        run: |
+          set -euo pipefail
+          tag="v$(python3 -B source/distribution.py version)"
+          sha="$GITHUB_SHA"
+          run="$GITHUB_RUN_ID"
+          publish=false
+          voice="${{ inputs.voice }}"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/tags/voice-v* ]]; then
+            version=$(python3 -c 'import tomllib;print(tomllib.load(open("source/voice/Cargo.toml","rb"))["package"]["version"])')
+            [[ "$GITHUB_REF_NAME" == "voice-v$version" && "$GITHUB_REPOSITORY" == inkflow-ime/inkflow ]]
+            git merge-base --is-ancestor "$sha" origin/main
+            voice=true
+          fi
+          echo "voice=$voice" >> "$GITHUB_OUTPUT"
+          if [[ -n "$RESUME" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$RESUME" =~ ^[0-9]+$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RESUME" >run.json
+            jq -e '.event=="push" and .path==".github/workflows/release.yml" and .head_repository.full_name=="inkflow-ime/inkflow"' run.json
+            sha=$(jq -r .head_sha run.json)
+            tag=$(jq -r .head_branch run.json)
+            run="$RESUME"
+            publish=true
+          elif [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag && "$voice" != true ]]; then
+            [[ "$GITHUB_REF_NAME" == "$tag" ]]
+            publish=true
+          fi
+          if [[ "$publish" == true ]]; then
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]]
+            [[ "$GITHUB_REPOSITORY" == inkflow-ime/inkflow && -n "$INKFLOW_RELEASE_KEY" ]]
+            [[ "$(git rev-parse "$tag^{commit}")" == "$sha" ]]
+            git merge-base --is-ancestor "$sha" origin/main
+          fi
+          printf 'tag=%s\nsha=%s\nrun=%s\npublish=%s\n' "$tag" "$sha" "$run" "$publish" >> "$GITHUB_OUTPUT"
+
+  linux:
+    needs: prepare
+    if: ${{ !inputs.resume }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 ca-certificates git curl rustup build-essential binutils pkg-config libasound2-dev libxkbcommon-dev libfcitx5core-dev fcitx5-modules-dev libibus-1.0-dev util-linux
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - run: |
+          rust=$(python3 -c 'import json; print(json.load(open("source/pins.json"))["rust"])')
+          rustup toolchain install "$rust" --profile minimal --component rustfmt
+          rustup default "$rust"
+          cargo fetch --locked --target x86_64-unknown-linux-gnu --manifest-path source/Cargo.toml
+          if [[ "${{ needs.prepare.outputs.voice }}" == true ]]; then bash source/linux/build.sh voice; else bash build.sh; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: linux
+          path: build/dist/InkFlow-*
+          if-no-files-found: error
+          compression-level: 0
+
+  windows:
+    needs: prepare
+    if: ${{ !inputs.resume }}
+    runs-on: ${{ needs.prepare.outputs.publish == 'true' && vars.WINDOWS_SIGNING == 'enabled' && 'inkflow-signing' || 'windows-2025' }}
+    environment: ${{ needs.prepare.outputs.publish == 'true' && vars.WINDOWS_SIGNING == 'enabled' && 'windows-signing' || 'build' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with: {python-version: '3.12'}
+      - shell: pwsh
+        run: |
+
+          $v = (Get-Content source/pins.json -Raw | ConvertFrom-Json).rust
+          rustup toolchain install "$v-x86_64-pc-windows-msvc" --profile minimal
+          if ($LASTEXITCODE) { throw 'Rust toolchain unavailable' }
+          if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') { choco install nsis -y --no-progress }
+          if ('${{ needs.prepare.outputs.voice }}' -eq 'true') { ./build.ps1 -Voice }
+          elseif ('${{ needs.prepare.outputs.publish }}' -eq 'true' -and '${{ vars.WINDOWS_SIGNING }}' -eq 'enabled') { ./build.ps1 -Sign }
+          else { ./build.ps1 }
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          New-Item -Type Directory -Path output | Out-Null
+          Get-ChildItem build/dist -File -Recurse -Filter 'InkFlow-*' | Copy-Item -Destination output
+        env:
+          INKFLOW_SIGN_THUMBPRINT: ${{ vars.INKFLOW_SIGN_THUMBPRINT }}
+          INKFLOW_TIMESTAMP_URL: ${{ vars.INKFLOW_TIMESTAMP_URL }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with: {name: windows, path: output, if-no-files-found: error, compression-level: 0}
+
+  bundle:
+    needs: [prepare, linux, windows]
+    if: ${{ needs.prepare.outputs.voice != 'true' && !inputs.resume }}
+    runs-on: ubuntu-24.04
+    environment: ${{ needs.prepare.outputs.publish == 'true' && 'manifest-signing' || 'build' }}
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: {persist-credentials: false}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {path: build/dist, merge-multiple: true}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with: {node-version: '24', package-manager-cache: false}
+      - id: pack
+        env:
+          RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          INKFLOW_SIGNING_PEM: ${{ needs.prepare.outputs.publish == 'true' && secrets.INKFLOW_SIGNING_PEM || '' }}
+        run: |
+          if [[ "${{ needs.prepare.outputs.publish }}" != true ]]; then
+            INKFLOW_SIGNING_PEM=$(openssl genpkey -algorithm ED25519)
+            INKFLOW_RELEASE_KEY=$(openssl pkey -pubout -outform DER <<<"$INKFLOW_SIGNING_PEM" | tail -c32 | base64 -w0)
+            export INKFLOW_SIGNING_PEM INKFLOW_RELEASE_KEY
+          fi
+          python3 -B source/distribution.py bundle
+          digest=$(sha256sum build/dist/candidate.sha256 | cut -d' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Review candidate ${{ github.run_id }} / $digest" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: candidate
+          path: build/dist/
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+
+  github:
+    needs: [prepare, bundle]
+    if: ${{ !cancelled() && needs.prepare.outputs.publish == 'true' && (needs.bundle.result == 'success' || inputs.resume) }}
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.prepare.outputs.run }}
+          name: candidate
+          path: build/dist
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with: {node-version: '24', package-manager-cache: false}
+      - run: npm install --global npm@11.19.1 --ignore-scripts
+      - run: python3 -B source/distribution.py github
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
+          CANDIDATE_SHA: ${{ needs.bundle.outputs.digest || inputs.candidate }}
+          GH_TOKEN: ${{ github.token }}
+
+  npm:
+    needs: [prepare, bundle, github]
+    if: ${{ !cancelled() && needs.prepare.outputs.publish == 'true' && (needs.bundle.result == 'success' || inputs.resume) && needs.github.result == 'success' }}
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.prepare.outputs.run }}
+          name: candidate
+          path: build/dist
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with: {node-version: '24', package-manager-cache: false}
+      - run: npm install --global npm@11.19.1 --ignore-scripts
+      - run: python3 -B source/distribution.py npm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
+          CANDIDATE_SHA: ${{ needs.bundle.outputs.digest || inputs.candidate }}
+
+  voice:
+    needs: [prepare, linux, windows]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/voice-v')
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: {path: output, merge-multiple: true}
+      - working-directory: output
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          v=${GITHUB_REF_NAME#voice-v}
+          assets=("InkFlow-$v-linux-x86_64-Voice.zip" "InkFlow-$v-windows-x86_64-Voice.zip")
+          for path in "${assets[@]}"; do unzip -tq "$path"; done
+          sha256sum "${assets[@]}" >SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false --title "InkFlow Voice $v" --notes "Optional voice component, API 1" "${assets[@]}" SHA256SUMS

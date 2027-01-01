@@ -67,7 +67,10 @@ impl<'de> Deserialize<'de> for Unique {
 }
 pub fn parse(bytes: &[u8]) -> Reply {
     let v = serde_json::from_slice::<Unique>(bytes)?.0;
-    ensure!(v.is_object(), Failure("invalid_request"));
+    ensure!(
+        v.is_object(),
+        Issue::new("invalid_request", "$", "Send one JSON object.").expected(json!("object"), &v)
+    );
     Ok(v)
 }
 
@@ -117,6 +120,7 @@ request!(Priority {
     revision: String
 });
 request!(Source{kind:Kind,path:Option<PathBuf>,id:Option<String>,digest:Option<String>,application:Option<String>});
+request!(Preview{kind:Kind,path:Option<PathBuf>,id:Option<String>,digest:Option<String>});
 request!(Digest { sha256: String });
 request!(Object {
     sha256: String,
@@ -159,6 +163,8 @@ pub fn policy(name: &str) -> &'static str {
         | "config_import" | "config_clear" | "history_undo" | "resource_remove"
         | "voice_install" | "voice_remove" | "resource_import" | "connection_apply" | "connection_remove" => "preview_or_commit",
         "lexicon_compile" => "create_file",
+        "updates_policy" | "updates_install" => "preview_or_commit",
+        "updates_check" => "network_download",
         "resource_fetch" => "network_download",
         "project_package" => "inspect_export_or_preview_import",
         "project_preview" | "project_launch" | "input_simulate" | "draft_suggest" => "execute",
@@ -175,7 +181,11 @@ impl Store {
             .plugin
             .as_deref()
             .filter(|id| inkflow_project_data::valid_id(id))
-            .context(Failure("invalid_request"))?;
+            .context(Issue::new(
+                "invalid_request",
+                "plugin",
+                "Use an installed plugin ID from project list.",
+            ))?;
         let scope = c
             .scope
             .as_deref()
@@ -184,7 +194,11 @@ impl Store {
                     || s.strip_prefix("action-")
                         .is_some_and(inkflow_project_data::valid_id)
             })
-            .context(Failure("invalid_request"))?;
+            .context(Issue::new(
+                "invalid_request",
+                "scope",
+                "Choose events or action-<id>.",
+            ))?;
         let entry = self.plugin_index()?["items"][id].clone();
         ensure!(
             entry["install"].as_str().is_some_and(resources::digest_id),
@@ -364,6 +378,13 @@ impl Operations {
     pub fn schema(name: &str) -> Reply {
         let mut spec = Self::request_schema(name)?;
         match name {
+            "project_preview" => {
+                spec["properties"]["kind"] = json!({"const":"ui"});
+                spec["properties"]["path"] = json!({"type":"string","minLength":1,"description":"Input theme directory or package only. Omit for an installed id. Decode data.png_base64 to save the output PNG."});
+                spec["properties"]["id"] = json!({"type":"string","minLength":1,"description":"Installed theme ID from project list. Omit path."});
+                spec["oneOf"] = json!([{"required":["path"]},{"required":["id"]}]);
+                spec["examples"] = json!([{"kind":"ui","id":"workshop"},{"kind":"ui","path":"./mytheme"}]);
+            }
             "config_read" => {
                 spec["properties"]["group"]["enum"] = json!([
                     "settings",
@@ -468,7 +489,7 @@ impl Operations {
                     Some("import" | "scheme-import" | "ui-import" | "preset-import")
                 );
         // Cover staging as well as the final publication. Readers may run together.
-        let _lease = if writing
+        let _lease = if (writing && !name.starts_with("updates_"))
             || matches!(
                 name,
                 "resource_fetch" | "input_simulate" | "project_package" | "project_preview"
@@ -496,23 +517,42 @@ impl Operations {
         let preview = match fields.remove("mode").as_ref().map(V::as_str) {
             None | Some(Some("preview")) => true,
             Some(Some("commit")) => false,
-            _ => bail!(Failure("invalid_request")),
+            _ => bail!(Issue::new(
+                "invalid_request",
+                "mode",
+                "Choose preview or commit."
+            )),
         };
         let proof = fields.remove("preview_id");
         ensure!(
             proof.as_ref().is_none_or(|p| !preview && p.is_string()),
-            Failure("invalid_request")
+            Issue::new(
+                "invalid_request",
+                "preview_id",
+                "Use a string preview_id only in commit mode."
+            )
         );
         ops.1 = preview;
         let mut normalized = args.clone();
         if name == "connection_apply" {
             ensure!(
                 !preview || args.get("headers").is_none(),
-                Failure("invalid_request")
+                Issue::new(
+                    "invalid_parameter_combination",
+                    "headers",
+                    "Keep credentials out of previews. Send headers only with the approved commit."
+                )
             );
             normalized.as_object_mut().unwrap().remove("headers");
             if !preview && args.get("headers").is_some() {
-                ensure!(args.get("backup").is_none(), Failure("invalid_request"));
+                ensure!(
+                    args.get("backup").is_none(),
+                    Issue::new(
+                        "invalid_parameter_combination",
+                        "backup",
+                        "Choose a private backup or headers, not both."
+                    )
+                );
             }
         }
         if name == "config_apply"
@@ -525,11 +565,18 @@ impl Operations {
         let stamp = ops.0.stamp()?;
         let _snapshot;
         let mut bytes = V::Null;
+        // Bind preview verification and install to one immutable candidate.
+        let _update_lease = (name == "updates_install")
+            .then(|| crate::updates::lease(&ops.0, "check.lock"))
+            .transpose()?;
+        if name.starts_with("updates_") {
+            bytes = crate::updates::revision(&ops.0, name == "updates_install")?;
+        }
         if matches!(name, "voice_install" | "voice_remove") {
             bytes = inkflow_project_data::voice::manifest(ops.0.active_root()).unwrap_or_default();
         }
         if name == "connection_apply" && args.get("backup").is_some() {
-            let c: Credentials = serde_json::from_value(args.clone())?;
+            let c: Credentials = diagnostics::decode(name, &args)?;
             let path = c.backup.as_deref().context(Failure("invalid_request"))?;
             let meta = path.symlink_metadata()?;
             ensure!(meta.is_file(), Failure("resource_error"));
@@ -554,13 +601,20 @@ impl Operations {
                         .any(|k| p[*k][&c.service]["url"] == entry["url"]),
                 Failure("conflict")
             );
-            ensure!(entry["headers"].is_object(), Failure("invalid_request"));
+            ensure!(
+                entry["headers"].is_object(),
+                Issue::new(
+                    "invalid_backup",
+                    "backup",
+                    "Choose a private backup with headers for this service."
+                )
+            );
             args.as_object_mut().unwrap().remove("backup");
             args["headers"] = entry["headers"].clone();
         }
         if name == "config_clear" {
             let path = if args["target"] == "plugin" {
-                let c: Clear = serde_json::from_value(args.clone())?;
+                let c: Clear = diagnostics::decode(name, &args)?;
                 ops.0.state_files(&c)?.0
             } else if args["target"] == "learning" {
                 ops.0.learning_dir().join("words.json")
@@ -579,11 +633,32 @@ impl Operations {
             ops.0.clear_epoch = Some(bytes.clone());
         }
         if name == "project_package" || name == "config_dictionary" {
+            if name == "project_package" {
+                diagnostics::decode::<Package>(name, &args)?;
+            } else {
+                diagnostics::decode::<Dictionary>(name, &args)?;
+            }
             ensure!(
-                args.get("source").is_none() && args.get("id").is_none(),
-                Failure("invalid_request")
+                args.get("source").is_none(),
+                Issue::new(
+                    "invalid_parameter_combination",
+                    "source",
+                    "Import from path. Use source only for build."
+                )
             );
-            let path = Path::new(args["path"].as_str().context(Failure("invalid_request"))?);
+            ensure!(
+                args.get("id").is_none(),
+                Issue::new(
+                    "invalid_parameter_combination",
+                    "id",
+                    "Remove id for imports. Use update to target an installed release."
+                )
+            );
+            let path = Path::new(args["path"].as_str().context(Issue::new(
+                "invalid_request",
+                "path",
+                "Supply the path to an existing local file.",
+            ))?);
             use std::io::Read;
             ensure!(
                 path.symlink_metadata()?.is_file(),
@@ -647,7 +722,7 @@ impl Operations {
             result["applied"] = json!(false);
             result["undoable"] = json!(!matches!(
                 name,
-                "config_clear"
+                "config_clear" | "updates_install" | "updates_policy"
                     | "resource_import"
                     | "resource_remove"
                     | "connection_apply"
@@ -659,7 +734,14 @@ impl Operations {
             return Ok(result);
         }
         ensure!(!sensitive || proof.is_some(), Failure("preview_required"));
-        ensure!(proof.is_none_or(|v| v == id), Failure("conflict"));
+        ensure!(
+            proof.is_none_or(|v| v == id),
+            Issue::new(
+                "conflict",
+                "preview_id",
+                "State or request changed. Refresh revisions and preview the exact request again."
+            )
+        );
         ops.0.expected = Some(stamp);
         let mut result = ops.dispatch(name, args)?;
         if result.is_object() {
@@ -685,7 +767,11 @@ impl Operations {
         let v = match q.group.as_str() {
             "bindings" => s.book()?["bindings"].clone(),
             k if GROUPS.contains(&k) => p[k].clone(),
-            _ => bail!(Failure("invalid_request")),
+            _ => bail!(Issue::new(
+                "invalid_request",
+                "group",
+                "Use a group from config read --schema."
+            )),
         };
         Ok(json!({"value":if let Some(k)=q.key{v[&k].clone()}else{v},"revision":s.disk()}))
     }
@@ -698,18 +784,34 @@ impl Operations {
             "new" => PackMode::New,
             "append" => PackMode::Append(a.name.clone()),
             "replace" => PackMode::Replace(a.name.clone()),
-            _ => bail!(Failure("invalid_request")),
+            _ => bail!(Issue::new(
+                "invalid_request",
+                "action",
+                "Use new, append or replace."
+            )),
         };
         let preview = self.0.preview_pack(mode, &a.path)?;
         preview.check_limits(&a.name)?;
         ensure!(
-            inkflow_project_data::pack::valid_name(&a.name) && preview.count() > 0,
-            Failure("invalid_request")
+            inkflow_project_data::pack::valid_name(&a.name),
+            Issue::new("invalid_name", "name", "Use a valid dictionary name.")
+        );
+        ensure!(
+            preview.count() > 0,
+            Issue::new(
+                "empty_dictionary",
+                "path",
+                "Supply a dictionary with at least one valid entry."
+            )
         );
         if a.action == "new" {
             ensure!(
                 self.0.prefs()?["packs"].get(&a.name).is_none(),
-                Failure("conflict")
+                Issue::new(
+                    "conflict",
+                    "name",
+                    "Choose a new dictionary name or explicitly request append or replace."
+                )
             );
         }
         if !self.1 {
@@ -729,7 +831,13 @@ impl Operations {
         let options = inkflow_engine::config::Options::parse(&Store::input_text(&p, &book), false)
             .context("invalid_configuration")?
             .effective(true, &a.application, false)
-            .map_err(|_| Failure("invalid_request"))?;
+            .map_err(|_| {
+                Issue::new(
+                    "invalid_app",
+                    "application",
+                    "Use a supported application identifier from config describe.",
+                )
+            })?;
         let mut policy = p["applications"][&a.application]
             .as_str()
             .unwrap_or("default");
@@ -745,7 +853,14 @@ impl Operations {
             for (k, where_) in std::iter::once((key.clone(), "class"))
                 .chain(a.title.map(|t| (format!("{key}|{t}"), "title")))
             {
-                ensure!(crate::valid_rule_key(&k), Failure("invalid_request"));
+                ensure!(
+                    crate::valid_rule_key(&k),
+                    Issue::new(
+                        "invalid_app",
+                        where_,
+                        "Check window rule syntax in config describe."
+                    )
+                );
                 if let Some(rule) = p["applications"][&k].as_str() {
                     policy = rule;
                     let (m, n, v) = crate::split_rule(rule);
@@ -760,7 +875,10 @@ impl Operations {
                 }
             }
         } else {
-            ensure!(a.title.is_none(), Failure("invalid_request"))
+            ensure!(
+                a.title.is_none(),
+                Issue::new("missing_field", "class", "Supply class when using title.")
+            )
         }
         let field = a.field.unwrap_or_default();
         let private = matches!(field, Field::Private);
@@ -801,39 +919,87 @@ impl Operations {
         }
         let plugins =
             plugin_source::directory(&s.home, s.plugin_index()?).map_err(anyhow::Error::msg)?;
-        let routing=if let Some(chord)=a.chord {
-            let (code,plain,_,_)=crate::routes::probe_key(&chord)?;
-            let composing=a.composing.unwrap_or(false);
-            let candidates=a.candidates.unwrap_or(false);
-            ensure!(!candidates || composing,Failure("invalid_request"));
-            let (_,all)=s.routes(&Store::input_text(&p,&book),&plugins,&p["shortcuts"])?;
-            let table=all.get(&a.application).unwrap_or(&all[""]);
-            let mut modes=json!({});
-            for (id,m) in table["modes"].as_object().into_iter().flatten(){modes[id]=m["default"].clone()}
-            for (id,v) in a.modes.unwrap_or_default(){ensure!(modes.get(&id).is_some(),Failure("invalid_request"));modes[id]=json!(v)}
-            let mut rows=vec![];
-            let mut skipped=vec![];
-            for (i,row) in table["actions"].as_array().into_iter().flatten().enumerate() {
-                if row["keys"].get(&code).is_none(){
-                    if row["disabled"]=="option" && row["binding"].as_str().unwrap_or_default().split(',').any(|s| !s.is_empty() && crate::routes::physical(s).ok().as_ref()==Some(&code)){
-                        skipped.push(json!({"id":row["id"],"reason":"option","option":row["enabledBy"]}));
-                    }
-                    continue
-                }
-                if private || !inkflow_project_data::extension::matches_modes(&row["scope"],row["owner"].as_str().unwrap_or(""),&modes) {
-                    skipped.push(json!({"id":row["id"],"reason":if private{"protected"}else{"mode"}}));
-                    continue
-                }
-                rows.push((inkflow_engine::routing::binding_name(row,i),row.clone()));
+        let routing = if let Some(chord) = a.chord {
+            let (code, plain, _, _) = crate::routes::probe_key(&chord)?;
+            let composing = a.composing.unwrap_or(false);
+            let candidates = a.candidates.unwrap_or(false);
+            ensure!(
+                !candidates || composing,
+                Issue::new(
+                    "invalid_parameter_combination",
+                    "candidates",
+                    "Set composing=true when candidates=true."
+                )
+            );
+            let (_, all) = s.routes(&Store::input_text(&p, &book), &plugins, &p["shortcuts"])?;
+            let table = all.get(&a.application).unwrap_or(&all[""]);
+            let mut modes = json!({});
+            for (id, m) in table["modes"].as_object().into_iter().flatten() {
+                modes[id] = m["default"].clone()
             }
-            rows.sort_by_key(|(_,row)|row["rank"].as_u64());
-            let state=composing as u32 | ((candidates as u32)<<1) | ((a.tool.unwrap_or(false) as u32)<<2) | ((a.url.unwrap_or(false) as u32)<<3) | ((decision&1)<<4);
-            let (_,mut result)=inkflow_engine::routing::explain(&rows,state,plain,[0;2]);
-            result["chord"]=json!(chord);
-            result["excluded"]=json!(skipped);
-            result["synthetic"]=json!(true);
+            for (id, v) in a.modes.unwrap_or_default() {
+                ensure!(
+                    modes.get(&id).is_some(),
+                    Issue::new(
+                        "unknown_field",
+                        "modes.*",
+                        "Choose a mode defined by the active scheme."
+                    )
+                );
+                modes[id] = json!(v)
+            }
+            let mut rows = vec![];
+            let mut skipped = vec![];
+            for (i, row) in table["actions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .enumerate()
+            {
+                if row["keys"].get(&code).is_none() {
+                    if row["disabled"] == "option"
+                        && row["binding"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .split(',')
+                            .any(|s| {
+                                !s.is_empty()
+                                    && crate::routes::physical(s).ok().as_ref() == Some(&code)
+                            })
+                    {
+                        skipped.push(
+                            json!({"id":row["id"],"reason":"option","option":row["enabledBy"]}),
+                        );
+                    }
+                    continue;
+                }
+                if private
+                    || !inkflow_project_data::extension::matches_modes(
+                        &row["scope"],
+                        row["owner"].as_str().unwrap_or(""),
+                        &modes,
+                    )
+                {
+                    skipped
+                        .push(json!({"id":row["id"],"reason":if private{"protected"}else{"mode"}}));
+                    continue;
+                }
+                rows.push((inkflow_engine::routing::binding_name(row, i), row.clone()));
+            }
+            rows.sort_by_key(|(_, row)| row["rank"].as_u64());
+            let state = composing as u32
+                | ((candidates as u32) << 1)
+                | ((a.tool.unwrap_or(false) as u32) << 2)
+                | ((a.url.unwrap_or(false) as u32) << 3)
+                | ((decision & 1) << 4);
+            let (_, mut result) = inkflow_engine::routing::explain(&rows, state, plain, [0; 2]);
+            result["chord"] = json!(chord);
+            result["excluded"] = json!(skipped);
+            result["synthetic"] = json!(true);
             result
-        } else {V::Null};
+        } else {
+            V::Null
+        };
         let active = plugins["items"]
             .as_object()
             .unwrap()
@@ -901,11 +1067,25 @@ impl Operations {
         s.verify_expected()?;
         ensure!(
             c.target == "plugin" || c.plugin.is_none() && c.scope.is_none(),
-            Failure("invalid_request")
+            Issue::new(
+                "invalid_parameter_combination",
+                "plugin",
+                "Use plugin and scope only with target=plugin."
+            )
         );
         ensure!(
             c.target == "modes" || c.application.is_none(),
-            Failure("invalid_request")
+            Issue::new(
+                "invalid_parameter_combination",
+                "application",
+                "Use application only with target=modes."
+            )
+        );
+        ensure!(
+            c.application
+                .as_deref()
+                .is_none_or(crate::collections::valid_app),
+            Failure("invalid_app")
         );
         let (file, lease) = match c.target.as_str() {
             "plugin" => s.state_files(&c)?,
@@ -941,10 +1121,6 @@ impl Operations {
             if c.target == "modes" {
                 let mut next = String::new();
                 if let Some(app) = &c.application {
-                    ensure!(
-                        crate::collections::valid_app(app),
-                        Failure("invalid_request")
-                    );
                     for row in read(&file, 256 * 144)?.lines() {
                         let (name, value) = row.split_once('=').context(Failure("invalid_mode"))?;
                         ensure!(
@@ -978,27 +1154,31 @@ impl Operations {
         self.0.share(&s.ids, s.join, &s.revision, self.1)
     }
     pub(super) fn project_priority(&self, a: Priority) -> Reply {
-        if self.1 {
-            ensure!(
-                self.0.input_order()?["revision"] == a.revision,
-                Failure("conflict")
-            );
-            ensure!(
-                (-1000..=1000).contains(&a.priority)
-                    && self.0.plugin_book()?["items"][&a.id].get("input").is_some(),
-                "invalid_priority"
-            );
-            return Ok(json!({"id":a.id,"priority":a.priority}));
-        }
-        self.0.set_input_priority(&a.id, a.priority, &a.revision)
+        self.0
+            .set_input_priority(&a.id, a.priority, &a.revision, self.1)
     }
     fn checked_digest(source: &V, expected: Option<String>) -> Result<String> {
         let digest = digest_json(source);
-        ensure!(expected.is_none_or(|d| d == digest), Failure("conflict"));
+        ensure!(
+            expected.is_none_or(|d| d == digest),
+            Issue::new(
+                "conflict",
+                "digest",
+                "Run project check again and review the changed source."
+            )
+        );
         Ok(digest)
     }
     pub(super) fn project_check(&self, a: Source) -> Reply {
         let s = &self.0;
+        ensure!(
+            a.application.is_none() || matches!(a.kind, Kind::Scheme),
+            Issue::new(
+                "invalid_parameter_combination",
+                "application",
+                "Use application only with kind=scheme."
+            )
+        );
         let p = match (a.kind, a.path, a.id) {
             (Kind::Scheme, Some(path), None) => s.source_scheme(&path)?.manifest,
             (Kind::Scheme, None, Some(id)) => s.program_read(&id, None)?["source"].clone(),
@@ -1018,33 +1198,60 @@ impl Operations {
                     json!({"digest":Self::checked_digest(&self.ui_files(path,id)?,a.digest)?,"execution":"none"}),
                 );
             }
-            _ => bail!(Failure("invalid_request")),
+            _ => bail!(Issue::new(
+                "invalid_parameter_combination",
+                "path",
+                "Supply either a local path or an installed id."
+            )),
         };
         if p["kind"] == "scheme" {
             s.validate_manifest(&p)?
         }
         Self::checked_digest(&p, a.digest)?;
-        let mut report=risk(&p);
-        if let Some(app)=a.application {
-            ensure!(p["kind"]=="scheme" && crate::collections::valid_app(&app),Failure("invalid_request"));
-            let mut schemes=s.book()?;
-            let id=p["id"].as_str().context(Failure("invalid_request"))?;
-            schemes["items"][id]=p.clone();
-            schemes["bindings"][&app]=json!({"scheme":id});
-            report["routing"]=s.preview_selection(&schemes,&s.plugin_book()?)?;
+        let mut report = risk(&p);
+        if let Some(app) = a.application {
+            ensure!(
+                p["kind"] == "scheme" && crate::collections::valid_app(&app),
+                Issue::new(
+                    "invalid_app",
+                    "application",
+                    "Choose a valid application ID for a scheme."
+                )
+            );
+            let mut schemes = s.book()?;
+            let id = p["id"].as_str().context(Failure("invalid_request"))?;
+            schemes["items"][id] = p.clone();
+            schemes["bindings"][&app] = json!({"scheme":id});
+            report["routing"] = s.preview_selection(&schemes, &s.plugin_book()?)?;
         }
         Ok(report)
     }
     fn ui_files(&self, path: Option<PathBuf>, id: Option<String>) -> Reply {
         match (path, id) {
             (Some(path), None) if path.is_dir() => Store::read_ui_dir(&path),
-            (Some(path), None) => themes::read_package(&path),
-            (None, Some(id)) => self.0.files(&id),
-            _ => bail!(Failure("invalid_request")),
+            (Some(path), None) if path.is_file() => themes::read_package(&path),
+            (Some(_), None) => bail!(Issue::new(
+                "invalid_path",
+                "path",
+                "Choose a readable input theme directory or package. To save a preview, decode data.png_base64."
+            )),
+            (None, Some(id)) if !id.is_empty() => self.0.files(&id),
+            _ => bail!(Issue::new(
+                "invalid_parameter_combination",
+                "path",
+                "Choose one input: installed id or local path. Omit path for installed themes. To save a preview, decode data.png_base64."
+            )),
         }
     }
-    pub(super) fn project_preview(&self, a: Source) -> Reply {
-        ensure!(matches!(a.kind, Kind::Ui), Failure("invalid_request"));
+    pub(super) fn project_preview(&self, a: Preview) -> Reply {
+        ensure!(
+            matches!(a.kind, Kind::Ui),
+            Issue::new(
+                "invalid_request",
+                "kind",
+                "Use ui for Rune previews. Use input simulate for plugins and schemes."
+            )
+        );
         let ui = self.ui_files(a.path, a.id)?;
         let digest = Self::checked_digest(&ui, a.digest)?;
         let mut preview = self.0.theme_preview(&ui)?;
@@ -1126,9 +1333,14 @@ impl Operations {
         let mut summary = match kind {
             Kind::Ui => themes::revision(id, &s.files(id)?),
             Kind::Plugin => {
+                crate::plugins::check_id(&json!(id))?;
                 let b = s.plugin_book()?;
                 let mut v = risk(b["items"].get(id).context("missing_plugin")?);
-                v["revision"] = json!(plugin_source::revision(&b));
+                let current = plugin_source::revision(&b);
+                if let Some(supplied) = revision {
+                    crate::plugins::check_revision(&current, supplied)?;
+                }
+                v["revision"] = json!(current);
                 v
             }
             Kind::Scheme => {
@@ -1160,18 +1372,58 @@ impl Operations {
             "export" | "ui-export" | "scheme-export"
         );
         ensure!(
-            export == p.id.is_some()
-                && (import || !p.activate && p.revision.is_none())
-                && (!import || p.source.is_none()),
-            Failure("invalid_request")
+            export == p.id.is_some(),
+            Issue::new(
+                "invalid_parameter_combination",
+                "id",
+                "Set id only for export operations."
+            )
+        );
+        ensure!(
+            import || !p.activate,
+            Issue::new(
+                "invalid_parameter_combination",
+                "activate",
+                "Use activate only for imports."
+            )
+        );
+        ensure!(
+            import || p.revision.is_none(),
+            Issue::new(
+                "invalid_parameter_combination",
+                "revision",
+                "Use revision only for imports."
+            )
+        );
+        ensure!(
+            !import || p.source.is_none(),
+            Issue::new(
+                "invalid_parameter_combination",
+                "source",
+                "Use path for imports."
+            )
         );
         ensure!(
             p.external.is_empty() || matches!(p.operation.as_str(), "build" | "scheme-build"),
-            Failure("invalid_request")
+            Issue::new(
+                "invalid_parameter_combination",
+                "external",
+                "Use external only with build or scheme-build."
+            )
         );
         ensure!(
             import || p.release.is_none() && p.update.is_none() && !p.replace_modified,
-            Failure("invalid_request")
+            Issue::new(
+                "invalid_parameter_combination",
+                if p.release.is_some() {
+                    "release"
+                } else if p.update.is_some() {
+                    "update"
+                } else {
+                    "replace_modified"
+                },
+                "Use release and update options only with imports."
+            )
         );
         if import {
             let kind = match p.operation.as_str() {
@@ -1256,12 +1508,19 @@ impl Operations {
             if kind == "ui"
                 && let Some(key) = &p.update
             {
-                ensure!(
-                    key.starts_with("studio-")
-                        && themes::revision(key, &store.files(key)?)["revision"]
-                            == json!(p.revision),
-                    Failure("conflict")
-                );
+                let rev = p
+                    .revision
+                    .as_deref()
+                    .context(Failure("update_target_required"))?;
+                store
+                    .check_update(key, rev)
+                    .map_err(|e| match e.downcast::<Issue>() {
+                        Ok(mut issue) => {
+                            issue.field = "revision".into();
+                            anyhow::Error::new(issue)
+                        }
+                        Err(e) => e,
+                    })?;
             }
         }
         let s = &store;
@@ -1341,7 +1600,11 @@ impl Operations {
                     s.check_project(&project, &V::Null, true)?;
                     s.write_plugin(&project, path, Some(&p.external))
                 }
-                _ => bail!(Failure("invalid_request")),
+                _ => bail!(Issue::new(
+                    "invalid_request",
+                    "operation",
+                    "Choose a supported package operation from --schema."
+                )),
             };
         }
         match p.operation.as_str() {
@@ -1363,16 +1626,13 @@ impl Operations {
                     s.programs()?["revision"] == json!(p.revision),
                     Failure("conflict")
                 );
-                let item = s.inspect_scheme(path)?.manifest;
+                let mut item = s.inspect_scheme(path)?.manifest;
+                let id = item["id"]
+                    .as_str()
+                    .context(Failure("invalid_scheme"))?
+                    .to_owned();
+                s.prepare_scheme(&mut item, &s.book()?["items"][&id])?;
                 let mut result = risk(&item);
-                let mut item = item;
-                if let Some(id) = &p.update
-                    && let Some(values) = s.book()?["items"][id].get("values")
-                {
-                    item["values"] = values.clone();
-                    inkflow_project_data::schemes::option_values(&item)
-                        .map_err(|_| Failure("incompatible_options"))?;
-                }
                 result["routing"] = s.preview_scheme(item, p.activate, &V::Null)?;
                 Ok(result)
             }
@@ -1422,6 +1682,7 @@ impl Operations {
                         vec![project.clone()],
                         p.activate,
                         p.revision.as_deref().context(Failure("conflict"))?,
+                        None,
                     )?;
                     plan["origin"] = s.delivery.clone();
                     plan["new_object_bytes"] = json!(bytes);
@@ -1477,7 +1738,14 @@ impl Operations {
         Ok(json!({"objects":entries,"lexicon":self.runtime_status()?["lexicon"]}))
     }
     pub(super) fn resource_inspect(&self, a: Digest) -> Reply {
-        ensure!(resources::digest_id(&a.sha256), Failure("invalid_request"));
+        ensure!(
+            resources::digest_id(&a.sha256),
+            Issue::new(
+                "invalid_digest",
+                "sha256",
+                "Supply a SHA-256 digest of 64 lowercase hexadecimal digits."
+            )
+        );
         let meta = self
             .0
             .home
@@ -1496,13 +1764,37 @@ impl Operations {
     }
     pub(super) fn resource_import(&self, a: Import) -> Reply {
         ensure!(
-            a.size == a.path.symlink_metadata()?.len() && file_digest(&a.path)? == a.sha256,
-            Failure("resource_error")
+            a.size <= 1 << 30,
+            Issue::new("request_limit", "size", "Use a file of at most 1 GiB.")
+        );
+        let meta = a.path.symlink_metadata()?;
+        ensure!(
+            meta.is_file(),
+            Issue::new(
+                "invalid_path",
+                "path",
+                "Choose a regular file, not a symlink or directory."
+            )
+        );
+        ensure!(
+            a.size == meta.len(),
+            Issue::new(
+                "resource_integrity",
+                "size",
+                "Verify the file size against the trusted source in bytes."
+            )
+        );
+        ensure!(
+            file_digest(&a.path)? == a.sha256,
+            Issue::new(
+                "resource_integrity",
+                "sha256",
+                "Verify the file against a trusted SHA-256 digest before retrying."
+            )
         );
         if self.1 {
             return Ok(json!({"verified":true,"sha256":a.sha256,"size":a.size}));
         }
-        ensure!(a.size <= 1 << 30, Failure("request_limit"));
         let meta = packages::stage_checked(&self.0.home, fs::File::open(a.path)?, Some(&a.sha256))?;
         self.0.track(meta)
     }
@@ -1522,18 +1814,22 @@ impl Operations {
             Failure("unmanaged_resource")
         );
         let refs = s.references_to(d)?;
+        ensure!(refs.is_empty(), Failure("in_use"));
+        let path = s.home.join("objects").join(d);
+        if path.try_exists()? {
+            ensure!(
+                path.symlink_metadata()?.is_file(),
+                Failure("resource_error")
+            );
+        }
         if !self.1 {
-            ensure!(refs.is_empty(), Failure("in_use"));
-            let path = s.home.join("objects").join(d);
             if path.try_exists()? {
-                ensure!(
-                    path.symlink_metadata()?.is_file(),
-                    Failure("resource_error")
-                );
                 fs::remove_file(path)?;
             }
-            let marker=s.home.join("package-objects").join(d);
-            if marker.try_exists()?{fs::remove_file(marker)?;}
+            let marker = s.home.join("package-objects").join(d);
+            if marker.try_exists()? {
+                fs::remove_file(marker)?;
+            }
             imports.as_object_mut().unwrap().remove(d);
             crate::put(&s.home.join("imports.json"), serde_json::to_vec(&imports)?)?;
         }
@@ -1578,9 +1874,13 @@ impl Operations {
                     let mut result = json!({"plugin":id,"service":name,"kind":kind,"required":endpoint["requiresConnection"]==true,"state":state,"verified":false,"network":false});
                     if let Some(change) = update {
                         ensure!(install.is_string(), Failure("conflict"));
-                        if !self.1 {
+                        if !self.1 || change.as_ref().is_some_and(|c| c.headers.is_some()) {
                             if let Some(c) = change {
-                                let headers = c.headers.context(Failure("invalid_request"))?;
+                                let headers = c.headers.context(Issue::new(
+                                    "missing_field",
+                                    "headers",
+                                    "Pass headers at commit only or use a private backup.",
+                                ))?;
                                 ensure!(
                                     !headers.is_empty()
                                         && headers.len() <= 32
@@ -1597,7 +1897,11 @@ impl Operations {
                                             )
                                             && v.len() <= 8192
                                             && !v.chars().any(char::is_control)),
-                                    Failure("invalid_request")
+                                    Issue::new(
+                                        "invalid_headers",
+                                        "headers",
+                                        "Use 1–32 valid non-reserved HTTP headers. No control characters or values over 8192 bytes."
+                                    )
                                 );
                                 ensure!(
                                     saved["plugins"].get(id).is_none_or(V::is_object),
@@ -1605,7 +1909,9 @@ impl Operations {
                                 );
                                 saved["plugins"][id][name] =
                                     json!({"install":install,"url":url,"headers":headers});
-                                result["state"] = json!("configured");
+                                if !self.1 {
+                                    result["state"] = json!("configured");
+                                }
                             } else {
                                 if let Some(map) = saved["plugins"][id].as_object_mut() {
                                     map.remove(name);
@@ -1615,7 +1921,9 @@ impl Operations {
                             saved["epoch"] = json!(crate::timestamp().to_string());
                             let data = serde_json::to_vec(&saved)?;
                             ensure!(data.len() <= 1 << 20, "connection_limit");
-                            crate::put(&path, data)?;
+                            if !self.1 {
+                                crate::put(&path, data)?;
+                            }
                         }
                         result["reconnect"] = json!(kind == "sockets");
                         return Ok(result);
@@ -1668,10 +1976,16 @@ impl Operations {
             ),
             Suggest::Trial(a) => {
                 ensure!(
-                    a.text.len() <= 65536
-                        && !a.text.contains(char::from(0))
-                        && (1..=32).contains(&a.plugin_paths.len()),
-                    Failure("invalid_request")
+                    a.text.len() <= 65536 && !a.text.contains(char::from(0)),
+                    Issue::new(
+                        "invalid_text",
+                        "text",
+                        "Limit text to 65536 bytes without NUL."
+                    )
+                );
+                ensure!(
+                    (1..=32).contains(&a.plugin_paths.len()),
+                    Issue::new("invalid_count", "plugin_paths", "Supply 1–32 plugin paths.")
                 );
                 let options = a.options.unwrap_or(json!({}));
                 ensure!(
@@ -1693,7 +2007,11 @@ impl Operations {
                         .to_owned();
                     ensure!(
                         index["items"].get(&id).is_none(),
-                        Failure("invalid_request")
+                        Issue::new(
+                            "duplicate_plugin",
+                            "plugin_paths",
+                            "Each plugin ID must occur once."
+                        )
                     );
                     digests.push(digest_json(&p));
                     index["items"][&id] = isolated.store_project(p, &V::Null)?;

@@ -14,7 +14,7 @@ else()
   add_link_options(-static)
 endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS version.json release/version.py)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ../Cargo.toml release/version.py)
 execute_process(COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_CURRENT_SOURCE_DIR}/release/version.py"
                 OUTPUT_VARIABLE version_json COMMAND_ERROR_IS_FATAL ANY)
 string(JSON app_version GET "${version_json}" version)

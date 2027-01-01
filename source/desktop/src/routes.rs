@@ -21,27 +21,22 @@ impl Store {
         Ok(json!(changes))
     }
     pub(super) fn preview_selection(&self, schemes: &V, plugins: &V) -> Result<V> {
+        programs::check_publication(schemes)?;
         let mut prefs = self.prefs()?;
         prefs["settings"]["scheme"] = schemes["selected"].clone();
         self.preview_routes(&prefs, schemes, plugins)
     }
-    pub(super) fn preview_scheme(&self, mut item: V, activate: bool, keys: &V) -> Result<V> {
-        let mut programs = self.book()?;
-        let id = item["id"].as_str().context("missing_id")?.to_owned();
-        if let Some(values) = programs["items"][&id].get("values") {
-            item["values"] = values.clone()
-        }
-        programs["items"][&id] = item;
-        let mut prefs = self.prefs()?;
+    pub(super) fn preview_scheme(&self, item: V, activate: bool, keys: &V) -> Result<V> {
+        let programs = Self::with_scheme(&self.book()?, item, activate)?;
+        programs::check_publication(&programs)?;
+        let link = if keys.is_null() {
+            V::Null
+        } else {
+            json!({"patch":{"shortcuts":keys}})
+        };
+        let (mut prefs, _) = self.linked_shortcuts(&link, false, true)?;
         if activate {
-            prefs["settings"]["scheme"] = json!(id)
-        }
-        for (k, v) in keys.as_object().into_iter().flatten() {
-            if v.is_null() {
-                prefs["shortcuts"].as_object_mut().unwrap().remove(k);
-            } else {
-                prefs["shortcuts"][k] = v.clone()
-            }
+            prefs["settings"]["scheme"] = programs["selected"].clone()
         }
         validate_keys(&prefs["shortcuts"])?;
         self.preview_routes(&prefs, &programs, &self.plugin_book()?)

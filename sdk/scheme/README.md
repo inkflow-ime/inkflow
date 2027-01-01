@@ -13,7 +13,7 @@
 ```
 
 - ID 由 1–48 个小写英文字母、数字或下划线组成。可写 author、language 和 direction（auto/ltr/rtl）。方向为元数据，具体绘制取决于前端。requires 接受 text、preedit、selection、module-v1、lexicon-v3、spelling-v1、sentence-v1、position、repeat、reselect，未知要求拒绝安装。使用 spelling 或显式返回 token_mode 必须声明 `"requires":["spelling-v1"]`，旧宿主按能力检查拒绝。
-- base 可选 table、raw、inline 或内置布局 quanpin、xiaohe、ziranma、microsoft、shoudao、smart_abc。search 选 direct 或 sentence，scoring 选 frequency 或 length。拼音 parser 默认 tolerant，exact 只接受准确映射及声明为零代价的等价拼法（alias），禁缩写、补全、模糊和纠错。例 `"base":"xiaohe","layout":{"qq":"bei","vv":"jing"},"parser":"exact"`，保留其他键位。可显式用 lexicon 固定主词典摘要。
+- base 可选 table、raw、inline 或内置布局 quanpin、xiaohe、ziranma、microsoft、shoudao、smart_abc。search 选 direct 或 sentence，scoring 选 frequency 或 length。拼音 parser 默认 tolerant，exact 只接受准确映射及声明为零代价的等价拼法（alias），禁缩写、补全、模糊和纠错。例 `"base":"xiaohe","layout":{"qq":"bei","vv":"jing"},"parser":"exact"`，保留其他键位。默认跟随整包基础词典。显式设置 lexicon 会锁定选用词典的摘要，不匹配时阻止更新。独立 phonetic 资源继续按自身摘要校验。
 - 可显式选择 sources。拼音必须保留 pinyin。initials 是缩写开关：内置布局按官方声明，自有布局声明了 abbreviation 规则即可启用，不再限定布局名；未显式列出 sources 时，带缩写规则的拼音方案默认启用。混输可用 terms 和 english，表情用 emoji。有表时须包含 table。use_entries 控制个人词库和短语。personal 控制偏好，仍需全局学习许可。
 - 小表 table 每项为编码、文字、分数，最多 10000 行。大表使用 `"index":{"license":"CC0-1.0","redistribute":true}` 和 words.tsv。 编码 1–64 字节且无空白，文字 1–160 字节，同码最多 4096 行。无需预排序。
 - prefix_search 开启前缀候选。reverse_key 指定反查起始字符，并用 reverse 和 reverse.tsv 声明反向表，格式同 index，交换查询键与结果。max_code 控制独立表码长，overflow 选 reject 或 commit。direct 的 auto_commit 只在完整、唯一、无续码且没有待处理贡献时生效。ends 是结束字符，suffix 是选词后附加文字。启用 create_words 还需 personal 和本机确认，完整投递后按连续确认的编码学习。可用 `"word_code":[1,1]` 取两段各首位组成新码。编码语义改变时更新 learning_version，普通改键保持不变。

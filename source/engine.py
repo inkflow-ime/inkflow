@@ -107,6 +107,21 @@ def copy_themes(dest):
             shutil.copyfile(src / "assets" / image, out / "assets" / image)
 
 
+def copy_public(dest):
+    copy_themes(dest)
+    for rel in ("sdk", "skills/inkflow"):
+        src = ROOT / rel
+        for path in src.rglob("*"):
+            if any(x in ("node_modules", "target", "__pycache__") or x.startswith(".") for x in path.relative_to(src).parts):
+                continue
+            if path.is_symlink():
+                raise ValueError(f"Unsafe source: {path}")
+            if path.is_file() and (path.name == "LICENSE" or path.suffix in {".json", ".lock", ".md", ".py", ".rs", ".toml", ".ts", ".tsx", ".tsv", ".txt", ".vim", ".yaml"}):
+                output = dest / path.relative_to(ROOT)
+                output.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, output)
+
+
 def main():
     CACHE.mkdir(parents=True, exist_ok=True)
     platform = "windows" if os.name=="nt" else "linux"

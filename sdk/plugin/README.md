@@ -2,6 +2,8 @@
 
 插件可提供命令、事件、编辑动作、输入与写作规则。底层算法由[输入方案](../scheme/README.md)选择，候选界面由 [Rune](../ui/README.md) 绘制。
 
+插件项目的 `id` 只能用 1–48 个小写英文字母、数字或下划线，规则为 `^[a-z0-9_]{1,48}$`。例如用 `nihao_greeting`，不能用 `nihao-greeting`。
+
 ## 选择插件入口
 
 | 需要做什么 | 项目声明 | 运行方式与结果去向 |
@@ -75,7 +77,10 @@ return result
 
 ## 修改已安装的插件
 
-读取 `project list` 的 plugins.revision，`project read` 传 kind=plugin 和 id。`project apply` 传完整 plugins 数组、revision 和可选 activate。省略 mode 先预览，核对执行范围后附 mode=commit 和 preview_id 提交。`project select` 管启停，`project bind` 管应用覆盖。`config read` 传 group=plugin、key=插件 ID，`config apply` 单独提交 plugin 及插件目录版本。
+首次写入取 `project list` 的 `data.plugins.revision`。每次插件目录提交成功后，下一次操作用提交返回的 `data.revision`（`revision_scope=plugins`）。停用后卸载也要换用新版本。发生冲突时重新查询目录，核对状态后重新预览。
+
+`project read` 传 kind=plugin 和 id。`project apply` 传完整 plugins 数组、revision 和可选 activate。省略 mode 先预览，核对执行范围后附 mode=commit 和 preview_id 提交。`project select` 管启停，`project bind` 管应用覆盖。`config read` 传 group=plugin、key=插件 ID，`config apply` 单独提交 plugin 及插件目录版本。
+
 ## 项目源码
 
 `project read` 默认把每个插件视图的素材表表示为 `"assets":{"reuse":"摘要"}`。仅改代码时，保留这个对象，连同项目其他字段一起交给 `project apply`。发布时会核对目录版本、插件 ID、视图名称和素材摘要。删除该字段代表该视图不再声明素材，不能用来表示沿用。

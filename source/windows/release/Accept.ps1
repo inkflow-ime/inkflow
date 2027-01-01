@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$Directory,
-    [Parameter(Mandatory)][ValidatePattern('^[0-9A-Fa-f]{40}$')][string]$Thumbprint
+    [ValidatePattern('^[0-9A-Fa-f]{40}$')][string]$Thumbprint
 )
 # Run as the ordinary desktop user on a Windows 11 x64 test machine after
 # installing the signed candidate. No automatic system key injection.
@@ -12,11 +12,14 @@ if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64') {
 $os = Get-CimInstance Win32_OperatingSystem
 if ($os.ProductType -ne 1 -or [int]$os.BuildNumber -lt 22000) { throw 'Windows 11 client required.' }
 $root = (Resolve-Path -LiteralPath $Directory).ProviderPath
-$dest = Join-Path $env:ProgramFiles 'InkFlow-Preview'
-& python -B "$PSScriptRoot/verify.py" $root --publisher $Thumbprint --installed $dest
+$dest = Join-Path $env:ProgramFiles 'InkFlow'
+$extra = @()
+if ($Thumbprint) { $extra = @('--publisher',$Thumbprint) }
+& python -B "$PSScriptRoot/verify.py" $root @extra --installed $dest
 if ($LASTEXITCODE -ne 0) { throw 'Package or signature verification failed.' }
-$m = Get-Content -LiteralPath "$root/InkFlow-Windows11-x64-manifest.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-$reg = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\InkFlowPreview'
+$v = (python -B "$PSScriptRoot/version.py" | ConvertFrom-Json).version
+$m = Get-Content -LiteralPath "$root/InkFlow-$v-Windows11-x64-manifest.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$reg = Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\InkFlow'
 if ($reg.DisplayVersion -ne $m.version -or $reg.InstallLocation -ne $dest) { throw 'Wrong installed version.' }
 $clsid = 'HKLM:\SOFTWARE\Classes\CLSID\{C7A8AEF9-02D6-48DC-B361-3E5467784F14}\InprocServer32'
 if ((Get-Item -LiteralPath $clsid).GetValue('') -ne "$dest\InkFlow-TIP.dll") { throw 'Wrong COM server path.' }

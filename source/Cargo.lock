@@ -626,6 +626,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b1f9e3d69d39e4862ffed03ed071a76f9a13ba1d9109d355b0f0aa6b15e393c4"
 dependencies = [
  "futures-core",
+ "futures-sink",
 ]
 
 [[package]]
@@ -683,9 +684,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
  "futures-core",
+ "futures-io",
  "futures-macro",
  "futures-sink",
  "futures-task",
+ "memchr",
  "pin-project-lite",
  "slab",
 ]
@@ -1018,7 +1021,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-core"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "inkflow-engine",
  "inkflow-plugin-client",
@@ -1030,7 +1033,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-desktop"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -1043,9 +1046,12 @@ dependencies = [
  "inkflow-services",
  "libc",
  "psychoscript",
+ "reqwest",
+ "ring",
  "rune",
  "rune-codecs",
  "schemars",
+ "semver",
  "serde",
  "serde_json",
  "sha2",
@@ -1056,7 +1062,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-engine"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "cc",
  "inkflow-lexicon",
@@ -1072,7 +1078,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-lexicon"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "anyhow",
  "memmap2",
@@ -1085,7 +1091,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-panel"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "base64 0.22.1",
  "inkflow-project-data",
@@ -1110,7 +1116,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-plugin-client"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "inkflow-project-data",
  "libc",
@@ -1119,7 +1125,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-plugins"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "inkflow-project-data",
  "inkflow-services",
@@ -1134,7 +1140,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-project-data"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "memmap2",
  "serde_json",
@@ -1144,7 +1150,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-services"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -1162,14 +1168,14 @@ dependencies = [
 
 [[package]]
 name = "inkflow-sound"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "cpal",
 ]
 
 [[package]]
 name = "inkflow-voice"
-version = "0.18.0"
+version = "0.1.0"
 dependencies = [
  "cc",
  "cpal",
@@ -2166,7 +2172,9 @@ checksum = "eddd3ca559203180a307f12d114c268abf583f59b03cb906fd0b3ff8646c1147"
 dependencies = [
  "base64 0.22.1",
  "bytes",
+ "futures-channel",
  "futures-core",
+ "futures-util",
  "http",
  "http-body",
  "http-body-util",

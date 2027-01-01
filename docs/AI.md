@@ -2,6 +2,10 @@
 
 Linux 使用安装目录的 `inkflow`，默认目录为 `$XDG_DATA_HOME/inkflow`，未设置时用 `~/.local/share/inkflow`。Windows 使用安装目录的 `InkFlow-CLI.exe`。外部 Agent 直接调用 CLI，无需常驻管理服务。CLI 以当前账户权限运行。由 Agent 宿主限制命令、文件、网络和执行权限。只启用可信脚本及原生程序。日常输入无需管理进程。
 
+## Agent Skill
+
+支持 Skill 的客户端可将 [skills/inkflow](../skills/inkflow) 整个目录放入客户端的技能目录，保留 SKILL.md 和 references。重新加载后，试试「用 InkFlow 做一款薄荷色候选窗，先给我看效果，不安装」。Skill 只提供操作指引，仍需安装 CLI。
+
 ## 调用
 
 下文用 `inkflow` 代表安装目录中的可执行文件。未加入 PATH 时使用完整路径。
@@ -17,11 +21,11 @@ printf '%s' '{"id":"quanpin","text":"beijing ","trace":true}' | inkflow input si
 printf '%s' '{"settings":{"count":7},"mode":"commit"}' | inkflow config apply --input -
 ```
 
-每次只接收一个 UTF-8 JSON 对象，最多 8 MiB。成功返回 `{"ok":true,"data":…}`，失败非零退出，stderr 返回 `error.code` 和 `error.next`。无参可省略输入。动态选项查 `config describe` 和指定作品的 `project read`。具体字段以对应操作的 `--schema` 为准。
+每次只接收一个 UTF-8 JSON 对象，最多 8 MiB。成功返回 `{"ok":true,"data":…}`，失败非零退出，从 stderr 读取 `error`。用 `operation`、`stage` 定位操作和阶段，按 `code`、`field` 和 `next` 修正请求。字段路径中的数组从 0 计数，`*` 隐去动态键，`$` 表示整个请求。类型或范围错误可附 `expected` 和 `received_type`，JSON 解析错误可附行列号。无参可省略输入。动态选项查 `config describe` 和指定作品的 `project read`。具体字段以对应操作的 `--schema` 为准。
 
 ## 变更
 
-支持 `mode` 的操作省略时只预览。提交用 `"mode":"commit"`。若 `preview_required` 为真，保留原请求并附 `data.preview_id`。词库范围变更还需预览返回的 `revision`。冲突后重新读取，勿盲目重试。`publication.disk` 是磁盘快照，`observed:unknown` 表示尚无实际运行证据。通知失败先读回，再选择恢复操作。预览摘要用于核对变更，无法代替用户授权。
+支持 `mode` 的操作省略时只预览。提交用 `"mode":"commit"`。若 `preview_required` 为真，保留原请求并附 `data.preview_id`。词库范围变更还需预览返回的 `revision`。冲突后重新读取，勿盲目重试。`publication.disk` 是磁盘快照，`observed:unknown` 表示尚无实际运行证据。通知失败先读回，再选择恢复操作。预览与提交共用静态校验。预览不执行作品脚本，无法保证运行、写入或提交时凭据校验成功。修改请求后重新预览。预览摘要不能代替用户授权。
 
 | 命令组 | 用法 |
 | --- | --- |
@@ -49,13 +53,13 @@ printf '%s' '{"settings":{"count":7},"mode":"commit"}' | inkflow config apply --
 3. 再向 `project select` 提交 `{"kind":"plugin","id":"sounds","enabled":true,"revision":"<同一版本>","mode":"commit","preview_id":"<data.preview_id>"}`。
 4. 重新读取 `project list`，确认 `id` 为 `sounds` 的条目中 `enabled` 为 true。`publication.notification` 为 sent 只表示已发送通知，实际听感由用户确认。
 
-停用时改为 `"enabled":false`，重新读取版本并预览。应用单独绑定的开关优先。调音量等参数用 [`config apply`](CUSTOMIZATION.md#打字音效)，无需重新发布插件。
+停用时改为 `"enabled":false`，重新读取版本并预览。继续卸载时，用停用提交返回的 `data.revision`（`revision_scope=plugins`）。若返回 `conflict` 且字段为 `revision`，先核对最新插件目录再重新预览。应用单独绑定的开关优先。调音量等参数用 [`config apply`](CUSTOMIZATION.md#打字音效)，无需重新发布插件。
 
 ## 仓库外制作
 
-1. 用 `project sdk` 获取指南、示例和类型。方案目录用 `manifest.json`，插件用完整 `project.json`，界面用清单、入口和素材。用 `project check` 检查目录，`input simulate` 或 `project preview` 显式验证。传入检查返回的 digest 可拒绝变动的方案或界面。
+1. 用 `project sdk` 获取指南、示例和类型。方案目录用 `manifest.json`，插件用完整 `project.json`，界面用清单、入口和素材。用 `project check` 检查目录，`input simulate` 或 `project preview` 显式验证。主题预览只传输入目录或包的 `path` 或已安装主题的 `id`，二选一。图片从 `data.png_base64` 解码。传入检查返回的 digest 可拒绝变动的方案或界面。
 2. 跨设备分发用 [project package](#独立作品)。方案与插件为 ZIP，界面为 JSON。
-3. 单件发布使用 `project apply`。方案传 scheme 和目录 revision，插件传 plugins 数组和插件目录 revision，界面传 ui。个人主题原地更新还需 ui.theme_id 和 ui.revision。
+3. 单件发布使用 `project apply`。方案传 scheme 和目录 revision，插件传 plugins 数组和插件目录 revision，界面传 ui。单独更新个人主题时，从 `project read` 取得 `ui.theme_id` 和 `ui.revision`，省略顶层 `revision`、`activate`、`shortcuts`。切换主题用 `project select`。
 4. 静态组合使用 `preset.json`，必填 api=1、id、license，可含 scheme、plugins、ui、settings、packs。仅使用可分发内容，外部对象按摘要单独导入。用 preset-build、preset-inspect、preset-import，或直接把对象交给 `project apply` 的 preset。activate 控制初次启用。更新与移除使用 `project list` 中 presets 对应的版本。核对 preserved，移除时保留正在使用或已经单独改动的作品。
 
 ### 从 ZIP 安装输入方案
@@ -105,6 +109,13 @@ resolve 使用声明的模式默认值，可传 modes 覆盖限定名布尔值�
 
 ## 语音运行包
 
-runtime status 的 voice 报告 absent、incomplete、incompatible 或 ready。录音与本地识别共用同版本的平台 ZIP，不自动下载。对未签名程序先核实来源。用 voice install 传 path、sha256 及显式的 trust_native，再按预览结果提交。更新用同一操作。安装程序不会启动听写或配置云端连接。再按需安装并启用可信听写插件。
+runtime status 的 voice 报告 absent、incomplete、incompatible 或 ready。录音与本地识别共用独立版本的平台 ZIP，按平台、架构、组件接口和文件摘要校验，不自动下载。对未签名程序先核实来源。用 voice install 传 path、sha256 及显式的 trust_native，再按预览结果提交。更新用同一操作。安装程序不会启动听写或配置云端连接。再按需安装并启用可信听写插件。
 
 先结束录音、停用使用语音的所有全局和应用级绑定，再通过 voice remove 预览并提交。Windows 仅系统目录操作需管理员权限。中断后用同一受信任附件重新提交以恢复。平台重装前先保留可恢复的旧安装介质及语音包，独立卸载语音，重新安装后再按需恢复。
+
+## 程序更新
+
+- `updates status` 查看本机渠道、版本、策略、调度状态、候选摘要及最近结果。`updates check` 联网刷新候选，无需安装。`update --check` 属于 npm 启动器，只比较启动器目标版本。
+- `updates policy` 的输入为 `{"policy":"download"}`，另有 `off`、`notify` 和 `auto`。变更前展示范围及是否需要系统授权。未获得用户明确授权时保持原策略。
+- `updates install` 用空对象预览，展示版本、文件和摘要。确认后将同一请求附加 `mode: "commit"` 和本次 `preview_id`，通过 `--input -` 提交。候选变化后重新预览。勿把检查成功、已下载或系统弹窗视为安装成功。
+- 安装完成后重新调用本机 CLI 核对 `--version`、`runtime status` 和 `updates status`。调度不可用时仍可用[完整安装包](INSTALL.md)。

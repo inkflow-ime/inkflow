@@ -247,7 +247,12 @@ impl Store {
             .collect()
     }
     // A utility window can be installed without replacing the user's input panel.
-    pub(super) fn detach_ui(&self, tx: &mut Publication, key: &str, revision: &str) -> Result<V> {
+    pub(super) fn removable_ui(
+        &self,
+        mut tx: Option<&mut Publication>,
+        key: &str,
+        revision: &str,
+    ) -> Result<V> {
         ensure!(
             id(key)
                 && key.starts_with("studio-")
@@ -273,9 +278,15 @@ impl Store {
             let files = Self::read_ui_dir(&path)?;
             ensure!(programs::hash(&files) == revision, "revision_conflict");
             saved = files;
-            tx.remove_theme(studio, key, &parent)?;
+            if let Some(tx) = tx.as_deref_mut() {
+                tx.remove_theme(studio, key, &parent)?;
+            }
         }
         ensure!(!saved.is_null(), "theme_missing");
+        Ok(saved)
+    }
+    pub(super) fn detach_ui(&self, tx: &mut Publication, key: &str, revision: &str) -> Result<V> {
+        let saved = self.removable_ui(Some(tx), key, revision)?;
         self.ui_snapshot(saved)
     }
     pub fn remove_ui(&self, key: &str, revision: &str) -> Result<V> {
@@ -422,16 +433,27 @@ impl Store {
             ])
             .stdin(Stdio::null())
             .output()?;
-        ensure!(
-            result.status.success(),
-            locale::message(
-                "Rune 校验失败 {}",
-                &[&String::from_utf8_lossy(&result.stderr)
-                    .chars()
-                    .take(380)
-                    .collect::<String>()]
-            )
-        );
+        if !result.status.success() {
+            let (code, next) = if result.status.code() == Some(124) {
+                (
+                    "panel_timeout",
+                    "Reduce rendering work and retry project preview within 10 seconds.",
+                )
+            } else if result.stderr.starts_with(b"bwrap:")
+                || result.stderr.starts_with(b"/usr/bin/timeout:")
+            {
+                (
+                    "panel_sandbox",
+                    "Check bubblewrap, user namespace availability and the panel installation. Retry in a supported environment.",
+                )
+            } else {
+                (
+                    "panel_rejected",
+                    "Check the UI entry, imports, render function and assets with project check and project preview.",
+                )
+            };
+            bail!(operations::Issue::new(code, "ui", next))
+        }
         Ok(result.stdout)
     }
     pub(super) fn stage_theme(
@@ -486,6 +508,34 @@ impl Store {
         old: &V,
         files: &V,
     ) -> Result<()> {
+        self.check_theme_sources(key, old)?;
+        self.stage_theme(tx, true, key, files)?;
+        if self.installed() {
+            self.stage_theme(tx, false, key, files)?;
+        }
+        Ok(())
+    }
+    pub(super) fn check_update(&self, key: &str, expected: &str) -> Result<()> {
+        ensure!(
+            id(key) && key.starts_with("studio-") && !STOCK.contains(&key),
+            operations::Issue::new(
+                "protected_theme",
+                "ui.theme_id",
+                "Create a personal copy before updating a bundled theme."
+            )
+        );
+        let old = self.files(key)?;
+        ensure!(
+            revision(key, &old)["revision"] == expected,
+            operations::Issue::new(
+                "conflict",
+                "ui.revision",
+                "Read this theme with project read and preview again with its current revision."
+            )
+        );
+        self.check_theme_sources(key, &old)
+    }
+    fn check_theme_sources(&self, key: &str, old: &V) -> Result<()> {
         ensure!(
             id(key) && key.starts_with("studio-") && !STOCK.contains(&key),
             "仅可更新个人主题"
@@ -528,7 +578,6 @@ impl Store {
                     ensure!(dir.join(name).is_file(), "主题文件已删除");
                 }
             }
-            self.stage_theme(tx, studio, key, files)?;
         }
         Ok(())
     }
@@ -630,7 +679,12 @@ impl Store {
         after["applied"] = json!(changed || needs_selection || importing);
         Ok(after)
     }
-    pub(super) fn undo_theme(&self, tx: &mut Publication, before: &V, after: &V) -> Result<V> {
+    pub(super) fn undo_theme(
+        &self,
+        tx: Option<&mut Publication>,
+        before: &V,
+        after: &V,
+    ) -> Result<V> {
         let key = before["id"].as_str().context("主题记录无效")?;
         let active = self.current()?;
         ensure!(
@@ -642,6 +696,9 @@ impl Store {
             revision(&active, &self.files(&active)?) == *after && revision(key, &files) == *before,
             "主题已被修改，未覆盖手动更改"
         );
+        let Some(tx) = tx else {
+            return Ok(V::Null);
+        };
         if self.installed() && !self.theme_dir(key).is_dir() {
             self.check_theme(&files)?;
         }

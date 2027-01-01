@@ -3,6 +3,9 @@
 use crate::{Store, authoring::Simulation, health, read, themes};
 #[path = "management.rs"]
 mod management;
+#[path = "diagnostics.rs"]
+mod diagnostics;
+pub use diagnostics::{Issue, PluginIndex};
 pub(crate) use management::risk;
 use management::*;
 pub use management::{Failure, parse, policy};
@@ -91,6 +94,7 @@ pub enum UiAsset {
 pub struct Design {
     /// Update an existing studio-* work in place. Requires its revision.
     theme_id: Option<String>,
+    /// Use project read(kind=ui).data.revision for the same theme_id. Omit both fields for a new theme.
     revision: Option<String>,
     manifest: BTreeMap<String, V>,
     /// All UI sources, including manifest.entry (.js, .jsx, .ts or .tsx) and any Rune .wgsl fragment shaders as plain text.
@@ -115,7 +119,7 @@ pub struct Selection {
     kind: Kind,
     /// An empty scheme ID selects direct input.
     id: String,
-    /// Required for scheme and plugin. Use the respective catalog revision.
+    /// For plugins use project list data.plugins.revision or the last plugin commit data.revision. Use the returned commit revision for the next change. For schemes use project list data.revision. For UI omit or use project read data.revision.
     revision: Option<String>,
 }
 
@@ -139,6 +143,7 @@ pub struct Removal {
     discard_edits:bool,
     kind: RemovalKind,
     id: String,
+    /// For plugins use the latest plugin commit data.revision (including disable) or project list data.plugins.revision. For UI use project read data.revision, for schemes project list data.revision.
     revision: String,
 }
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -176,6 +181,7 @@ pub struct Package {
 pub struct Project {
     /// A self-contained static preset. Exclusive with individual projects.
     preset: Option<V>,
+    /// Plugin IDs must match ^[a-z0-9_]{1,48}$ (no hyphens).
     /// One or more complete plugin projects. With activate=true enable all. To pin a provider in this batch, put it first and set imports.<name>.version to "batch".
     plugins: Option<Vec<BTreeMap<String, V>>>,
     scheme: Option<BTreeMap<String, V>>,
@@ -186,12 +192,12 @@ pub struct Project {
     shortcuts: Option<BTreeMap<String, Option<String>>>,
     /// Required with scheme or plugins. Current revision of the corresponding catalog.
     revision: Option<String>,
-    /// Select immediately after deployment. An update to the active ID always takes effect.
+    /// Activate a new work. For a standalone UI update omit activate, revision and shortcuts at the top level. Use project select separately.
     #[serde(default)]
     activate: bool,
 }
 
-pub struct Operations(pub Store, bool);
+pub struct Operations(pub Store, pub(crate) bool);
 impl Operations {
     pub fn open() -> anyhow::Result<Self> {
         let store = Store::open()?;
@@ -348,7 +354,14 @@ impl Operations {
     pub fn project_read(&self, arg: Read) -> Reply {
         if matches!(arg.kind, Kind::Plugin) {
             return self.run(move |s| {
-                anyhow::ensure!(arg.version.is_none(), "插件只提供当前源码");
+                anyhow::ensure!(
+                    arg.version.is_none(),
+                    Issue::new(
+                        "invalid_parameter_combination",
+                        "version",
+                        "Omit version for plugins. Only the current source is available."
+                    )
+                );
                 s.plugin_read(arg.id.as_deref(), arg.include_assets)
             });
         }
@@ -356,7 +369,9 @@ impl Operations {
             return self.read_ui(arg);
         }
         self.run(move |s| {
-            let id = arg.id.ok_or_else(|| anyhow::anyhow!("缺少方案 ID"))?;
+            let id = arg.id.ok_or_else(|| {
+                Issue::new("missing_field", "id", "Choose a scheme from project list.")
+            })?;
             s.program_read(&id, arg.version.as_deref())
         })
     }
@@ -377,225 +392,223 @@ impl Operations {
         self.package(p)
     }
     pub fn project_apply(&self, arg: Project) -> Reply {
+        use anyhow::ensure;
         if let Some(p) = arg.preset {
-            anyhow::ensure!(
+            ensure!(
                 arg.scheme.is_none()
                     && arg.plugins.is_none()
                     && arg.ui.is_none()
                     && arg.shortcuts.is_none(),
-                "exclusive_preset"
+                Issue::new(
+                    "exclusive_preset",
+                    "preset",
+                    "Submit the preset separately from scheme, plugins, ui and shortcuts."
+                )
             );
             return self
                 .0
                 .preset(p, arg.activate, arg.revision.as_deref(), self.1);
         }
-        if self.1 {
-            let mut changes = vec![];
-            if let Some(plugins) = arg.plugins {
-                anyhow::ensure!(
-                    arg.scheme.is_none() && arg.ui.is_none() && !plugins.is_empty(),
-                    "invalid_batch"
-                );
-                return self.0.preview_batch(
-                    plugins.into_iter().map(|p| json!(p)).collect(),
-                    arg.activate,
-                    arg.revision.as_deref().unwrap_or_default(),
-                );
+        let s = &self.0;
+        if let Some(batch) = arg.plugins {
+            ensure!(
+                arg.ui.is_none() && arg.scheme.is_none() && !batch.is_empty(),
+                Issue::new(
+                    "invalid_batch",
+                    "plugins",
+                    "Submit a non-empty plugins array separately from scheme and ui."
+                )
+            );
+            let rev = arg.revision.as_deref().ok_or_else(|| {
+                Issue::new(
+                    "missing_field",
+                    "revision",
+                    "Use project list → data.plugins.revision.",
+                )
+            })?;
+            let sources: Vec<V> = batch
+                .into_iter()
+                .map(|p| V::Object(p.into_iter().collect()))
+                .collect();
+            let keys = arg.shortcuts.map(|v| json!(v));
+            return if self.1 {
+                for (i, source) in sources.iter().enumerate() {
+                    crate::packages::validate(&s.home,source).map_err(|_|Issue::new("invalid_resource",format!("plugins[{i}].resources"),"Verify each resource declaration and install referenced objects with resource import."))?;
+                }
+                s.preview_batch(sources, arg.activate, rev, keys)
             } else {
-                if let Some(source) = arg.scheme {
-                    let p = json!(source);
-                    self.0.validate_manifest(&p)?;
-                    anyhow::ensure!(
-                        p["license"].is_string()
-                            && crate::schemes::find(p["id"].as_str().unwrap_or_default()).is_none(),
-                        "invalid_scheme"
-                    );
-                    anyhow::ensure!(
-                        self.0.programs()?["revision"] == json!(arg.revision),
-                        Failure("conflict")
-                    );
-                    for k in inkflow_project_data::schemes::TABLES {
-                        if let Some(meta) = p.get(k) {
-                            inkflow_project_data::resources::verify(&self.0.home, meta)
-                                .map_err(|_| Failure("resource_error"))?;
-                        }
-                    }
-                    let mut report=risk(&p);
-                    report["routing"]=self.0.preview_scheme(p,arg.activate,&json!(arg.shortcuts))?;
-                    changes.push(report);
-                }
-                if let Some(ui) = arg.ui {
-                    anyhow::ensure!(
-                        ui.theme_id.is_some() == ui.revision.is_some(),
-                        Failure("invalid_request")
-                    );
-                    if let Some(id) = &ui.theme_id {
-                        self.target(&Kind::Ui, id, ui.revision.as_deref(), false)?;
-                    }
-                    let files = self.0.expand_ui(themes::unpack(
-                        &json!(ui.manifest),
-                        json!(ui.files),
-                        json!(ui.assets),
-                    )?)?;
-                    crate::assets::sources(&files).map_err(anyhow::Error::msg)?;
-                    changes.push(json!({"ui":ui.theme_id,"script":true,"execution":"none"}));
-                }
-            }
-            anyhow::ensure!(!changes.is_empty(), "empty_project");
-            return Ok(json!({"changes":changes,"activate":arg.activate}));
+                s.change_plugins(sources, arg.activate, None, rev, keys)
+            };
         }
-        self.run(move |s| {
-            if let Some(plugins) = arg.plugins {
-                anyhow::ensure!(arg.ui.is_none() && arg.scheme.is_none(), "插件独立发布");
-                return s.change_plugins(
-                    plugins
-                        .into_iter()
-                        .map(|p| V::Object(p.into_iter().collect()))
-                        .collect(),
-                    arg.activate,
-                    None,
-                    arg.revision.as_deref().unwrap_or_default(),
-                    arg.shortcuts.map(|v| json!(v)),
+        ensure!(
+            arg.scheme.is_some() || arg.ui.is_some(),
+            Issue::new(
+                "empty_project",
+                "$",
+                "Supply scheme, ui, plugins or preset."
+            )
+        );
+        let mut changes = vec![];
+        let mut linked = json!({});
+        if let Some(ui) = arg.ui {
+            let paired = ui.theme_id.is_some() == ui.revision.is_some();
+            ensure!(
+                paired,
+                Issue::new(
+                    "missing_field",
+                    if ui.theme_id.is_some() {
+                        "ui.revision"
+                    } else {
+                        "ui.theme_id"
+                    },
+                    "Pass ui.theme_id and ui.revision together from project read, or omit both to create."
+                )
+            );
+            if arg.scheme.is_none() {
+                ensure!(
+                    arg.revision.is_none(),
+                    Issue::new(
+                        "invalid_parameter_combination",
+                        "revision",
+                        "Remove top-level revision. Use ui.revision with ui.theme_id only for updates."
+                    )
+                );
+                ensure!(
+                    arg.shortcuts.is_none(),
+                    Issue::new(
+                        "invalid_parameter_combination",
+                        "shortcuts",
+                        "Submit shortcuts separately with config apply."
+                    )
+                );
+                ensure!(
+                    !arg.activate || ui.theme_id.is_none(),
+                    Issue::new(
+                        "invalid_parameter_combination",
+                        "activate",
+                        "Omit activate or set it to false when updating a theme. Use project select to change the active theme."
+                    )
                 );
             }
-            let mut linked = json!({});
-            if let Some(d) = arg.ui {
-                let files = themes::unpack(
-                    &V::Object(d.manifest.into_iter().collect()),
-                    serde_json::to_value(d.files)?,
-                    serde_json::to_value(d.assets)?,
-                )?;
-                let files = s.expand_ui(files)?;
-                if arg.scheme.is_none() {
-                    anyhow::ensure!(
-                        arg.shortcuts.is_none()
-                            && arg.revision.is_none()
-                            && (!arg.activate || d.theme_id.is_none()),
-                        "单独发布界面请只传 ui"
-                    );
-                    return match (d.theme_id, d.revision) {
-                        (Some(id), Some(rev)) => s.update_theme(&id, &rev, files),
-                        (None, None) if !arg.activate => s.install_ui(files),
-                        (None, None) => s.switch_theme(None, Some(files), true, false),
-                        _ => anyhow::bail!("定向修改需要 theme_id 和 revision"),
-                    };
-                }
-                anyhow::ensure!(
-                    d.theme_id.is_some() == d.revision.is_some(),
-                    "联合发布需要完整界面和匹配的版本参数"
-                );
+            if let Some(id) = &ui.theme_id {
+                s.check_update(id, ui.revision.as_deref().unwrap())?;
+            }
+            let files = s.expand_ui(themes::unpack(
+                &json!(ui.manifest),
+                json!(ui.files),
+                json!(ui.assets),
+            )?)?;
+            crate::assets::sources(&files).map_err(anyhow::Error::msg)?;
+            if self.1 {
+                changes.push(json!({"ui":ui.theme_id,"script":true,"execution":"none"}));
+            } else if arg.scheme.is_none() {
+                return match (ui.theme_id, ui.revision) {
+                    (Some(id), Some(rev)) => s.update_theme(&id, &rev, files),
+                    _ if arg.activate => s.switch_theme(None, Some(files), true, false),
+                    _ => s.install_ui(files),
+                };
+            } else {
                 s.check_theme(&files)?;
-                linked["theme"] = json!({"id":d.theme_id,"revision":d.revision});
-                linked["theme"]["files"] = files;
+                linked["theme"] = json!({"id":ui.theme_id,"revision":ui.revision,"files":files});
             }
+        }
+        if let Some(source) = arg.scheme {
+            let rev = arg.revision.as_deref().ok_or_else(|| {
+                Issue::new(
+                    "missing_field",
+                    "revision",
+                    "Use project list → data.revision for schemes.",
+                )
+            })?;
+            let mut p = json!(source);
             if let Some(keys) = arg.shortcuts {
                 linked["patch"] = json!({"shortcuts":keys});
             }
-            let source = arg
-                .scheme
-                .ok_or_else(|| anyhow::anyhow!("请提供 scheme 或 ui"))?;
-            let rev = arg
-                .revision
-                .ok_or_else(|| anyhow::anyhow!("缺少方案目录版本"))?;
-            s.apply_program(json!(source), arg.activate, &rev, &linked)
-        })
+            if !self.1 {
+                return s.apply_program(p, arg.activate, rev, &linked);
+            }
+            ensure!(s.programs()?["revision"] == rev, Failure("conflict"));
+            let book = s.book()?;
+            let id = p["id"].as_str().unwrap_or_default().to_owned();
+            s.prepare_scheme(&mut p, &book["items"][&id])?;
+            s.validate_scheme_runtime(&p, true)?;
+            let mut report = risk(&p);
+            report["routing"] = s.preview_scheme(p, arg.activate, &linked["patch"]["shortcuts"])?;
+            changes.insert(0, report);
+        }
+        Ok(json!({"changes":changes,"activate":arg.activate}))
     }
     pub fn project_bind(&self, arg: Binding) -> Reply {
-        if self.1 {
+        let result = if let Some(id) = &arg.plugin_id {
             anyhow::ensure!(
-                crate::collections::valid_app(&arg.application),
-                Failure("invalid_request")
+                arg.scheme.is_none() && arg.theme_id.is_none(),
+                Issue::new(
+                    "invalid_parameter_combination",
+                    "plugin_id",
+                    "Bind the plugin separately from scheme and theme_id."
+                )
             );
-            if let Some(id) = &arg.plugin_id {
-                anyhow::ensure!(
-                    arg.scheme.is_none() && arg.theme_id.is_none(),
-                    Failure("invalid_request")
-                );
-                self.target(&Kind::Plugin, id, Some(&arg.revision), false)?;
-            } else {
-                anyhow::ensure!(arg.enabled.is_none(), Failure("invalid_request"));
-                self.target(
-                    &Kind::Scheme,
-                    arg.scheme.as_deref().unwrap_or(""),
-                    Some(&arg.revision),
-                    false,
-                )?;
-                if let Some(id) = &arg.theme_id {
-                    self.target(&Kind::Ui, id, None, false)?;
-                }
-            }
-            let mut schemes=self.0.book()?;
-            let mut plugins=self.0.plugin_book()?;
-            if let Some(id)=&arg.plugin_id {
-                if let Some(enabled)=arg.enabled{plugins["bindings"][&arg.application][id]=json!(enabled)}
-                else if let Some(map)=plugins["bindings"][&arg.application].as_object_mut(){map.remove(id);}
-            } else if arg.scheme.is_none() && arg.theme_id.is_none(){
-                schemes["bindings"].as_object_mut().unwrap().remove(&arg.application);
-            } else {
-                let entry=&mut schemes["bindings"][&arg.application];
-                if entry["scheme"]!=json!(arg.scheme){*entry=json!({"scheme":arg.scheme})}
-                entry["theme"]=json!(arg.theme_id);
-            }
-            let routing=self.0.preview_selection(&schemes,&plugins)?;
-            return Ok(
-                json!({"routing":routing,"application":arg.application,"plugin":arg.plugin_id,"enabled":arg.enabled,"scheme":arg.scheme,"theme_id":arg.theme_id}),
+            self.0.set_plugin(
+                id,
+                arg.enabled,
+                Some(&arg.application),
+                &arg.revision,
+                self.1,
+            )?
+        } else {
+            anyhow::ensure!(
+                arg.enabled.is_none(),
+                Issue::new(
+                    "invalid_parameter_combination",
+                    "enabled",
+                    "Supply plugin_id with enabled, or remove enabled."
+                )
             );
-        }
-        self.run(move |s| {
-            if let Some(id) = arg.plugin_id {
-                anyhow::ensure!(
-                    arg.scheme.is_none() && arg.theme_id.is_none(),
-                    "请单独绑定插件"
-                );
-                return s.set_plugin(
-                    &id,
-                    arg.enabled,
-                    Some(&arg.application),
-                    &arg.revision,
-                    true,
-                );
-            }
-            anyhow::ensure!(arg.enabled.is_none(), "请指定 plugin_id");
-            s.bind_program(
+            self.0.bind_program(
                 &arg.application,
                 arg.scheme.as_deref(),
                 arg.theme_id.as_deref(),
                 &arg.revision,
-            )
-        })
+                self.1,
+            )?
+        };
+        if !self.1 {
+            return Ok(result);
+        }
+        Ok(
+            json!({"routing":result,"application":arg.application,"plugin":arg.plugin_id,"enabled":arg.enabled,"scheme":arg.scheme,"theme_id":arg.theme_id}),
+        )
     }
     pub fn project_select(&self, arg: Selection) -> Reply {
         anyhow::ensure!(
             matches!(arg.kind, Kind::Plugin) == arg.enabled.is_some(),
-            Failure("invalid_request")
+            Issue::new(
+                "invalid_parameter_combination",
+                "enabled",
+                "Set enabled to true or false for plugins only."
+            )
         );
-        if self.1 {
-            let mut summary=self.target(&arg.kind,&arg.id,arg.revision.as_deref(),false)?;
-            if !matches!(arg.kind,Kind::Ui){
-                let mut schemes=self.0.book()?;
-                let mut plugins=self.0.plugin_book()?;
-                if matches!(arg.kind,Kind::Scheme){schemes["selected"]=json!(arg.id)}
-                else {plugins["enabled"][&arg.id]=json!(arg.enabled)}
-                summary["routing"]=self.0.preview_selection(&schemes,&plugins)?;
-            }
-            return Ok(summary);
+        anyhow::ensure!(
+            matches!(arg.kind, Kind::Ui) || arg.revision.is_some(),
+            Issue::new(
+                "missing_field",
+                "revision",
+                "Use project list: data.plugins.revision for plugins, data.revision for schemes."
+            )
+        );
+        let mut summary = self.target(&arg.kind, &arg.id, arg.revision.as_deref(), false)?;
+        let rev = arg.revision.as_deref().unwrap_or_default();
+        let routing = match arg.kind {
+            Kind::Plugin => self.0.set_plugin(&arg.id, arg.enabled, None, rev, self.1)?,
+            Kind::Scheme => self.0.select_program(&arg.id, rev, false, self.1)?,
+            Kind::Ui if self.1 => return Ok(summary),
+            Kind::Ui => return self.0.switch_theme(Some(&arg.id), None, true, false),
+        };
+        if !self.1 {
+            return Ok(routing);
         }
-        self.run(move |s| match arg.kind {
-            Kind::Plugin => s.set_plugin(
-                &arg.id,
-                arg.enabled,
-                None,
-                arg.revision.as_deref().unwrap_or_default(),
-                true,
-            ),
-            Kind::Ui => s.switch_theme(Some(&arg.id), None, true, false),
-            Kind::Scheme => s.select_program(
-                &arg.id,
-                arg.revision.as_deref().unwrap_or_default(),
-                false,
-                true,
-            ),
-        })
+        summary["routing"] = routing;
+        Ok(summary)
     }
     pub fn project_launch(&self, arg: Launch) -> Reply {
         self.run(move |s| s.launch_ui(&arg.id))
@@ -615,14 +628,33 @@ impl Operations {
         let RemovalKind::Work(kind) = arg.kind else {
             return self.0.remove_preset(&arg.id, &arg.revision, self.1);
         };
+        let summary = self.target(&kind, &arg.id, Some(&arg.revision), true)?;
         if self.1 {
-            return self.target(&kind, &arg.id, Some(&arg.revision), true);
+            match kind {
+                Kind::Ui => {
+                    self.0.removable_ui(None, &arg.id, &arg.revision)?;
+                }
+                Kind::Scheme => {
+                    self.0.select_program(&arg.id, &arg.revision, true, true)?;
+                }
+                Kind::Plugin => {
+                    let before = self.0.plugin_book()?;
+                    let mut after = before.clone();
+                    Store::drop_plugin(&mut after, &arg.id)?;
+                    self.0.validate_catalog(&before, &after)?;
+                    self.0.preview_selection(&self.0.book()?, &after)?;
+                }
+            }
+            return Ok(summary);
         }
-        self.run(move |s| match kind {
-            Kind::Plugin => s.change_plugins(vec![], false, Some(&arg.id), &arg.revision, None),
-            Kind::Scheme => s.select_program(&arg.id, &arg.revision, true, true),
-            Kind::Ui => s.remove_ui(&arg.id, &arg.revision),
-        })
+        match kind {
+            Kind::Plugin => {
+                self.0
+                    .change_plugins(vec![], false, Some(&arg.id), &arg.revision, None)
+            }
+            Kind::Scheme => self.0.select_program(&arg.id, &arg.revision, true, false),
+            Kind::Ui => self.0.remove_ui(&arg.id, &arg.revision),
+        }
     }
     pub fn config_scope_test(&self, args: ScopeTest) -> Reply {
         self.run(move |s| {
@@ -638,9 +670,10 @@ impl Operations {
         if self.1 {
             let v = self.history_list()?;
             anyhow::ensure!(v["entries"][0].is_object(), "no_history");
+            self.0.undo(true, true)?;
             return Ok(json!({"undo":v["entries"][0]}));
         }
-        self.run(|s| s.undo(true))
+        self.run(|s| s.undo(true, false))
     }
     pub fn diagnostics_read(&self) -> Reply {
         self.run(|s| {
@@ -787,8 +820,8 @@ macro_rules! operations {
     };
     (@ty $arg:ty)=>{$arg};
     (@ty)=>{Empty};
-    (@go $s:ident,$method:ident,$v:ident,$arg:ty)=>{$s.$method(serde_json::from_value::<$arg>($v)?)};
-    (@go $s:ident,$method:ident,$v:ident)=>{{serde_json::from_value::<Empty>($v)?; $s.$method()}};
+    (@go $s:ident,$method:ident,$v:ident,$arg:ty)=>{$s.$method(diagnostics::decode::<$arg>(stringify!($method), &$v)?)};
+    (@go $s:ident,$method:ident,$v:ident)=>{{diagnostics::decode::<Empty>(stringify!($method), &$v)?; $s.$method()}};
 }
 #[derive(Deserialize,JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -804,7 +837,7 @@ operations! {
     config_data => "Inspect private state availability without its contents",
     config_clear Clear => "Erase idle learning, plugin state or remembered modes",
     project_check Source => "Check project source and obtain its digest without execution",
-    project_preview Source => "Render a synthetic Rune sample",
+    project_preview Preview => "Render one UI input (id or path) and return PNG bytes in data.png_base64",
     project_order => "Inspect input rule order",
     project_priority Priority => "Change plugin input priority",
     project_share Sharing => "Join or leave a shared learning domain",
@@ -827,6 +860,10 @@ operations! {
     draft_reject Decision => "Discard a draft proposal",
     voice_install crate::voice::VoiceInstall => "Install a trusted local platform voice ZIP. Windows requires elevation.",
     voice_remove => "Remove only managed voice files after disabling dependent works",
+    updates_status => "Read local policy, task and candidate state",
+    updates_check => "Check the installed channel without downloading an installer",
+    updates_policy crate::updates::Policy => "Preview or commit off, notify, download or auto for this installation",
+    updates_install => "Preview the target before committing the same preview_id to install",
     runtime_status => "Inspect installation, capabilities and observed state",
     runtime_reload => "Reload the Fcitx5 display",
     runtime_restart => "Restart the Fcitx5 panel",
@@ -840,7 +877,7 @@ operations! {
     project_package Package => "Build, inspect, export or import a package",
     project_apply Project => "Publish source or a static preset",
     project_bind Binding => "Bind projects to an application",
-    project_select Selection => "Select a scheme or interface",
+    project_select Selection => "Select a scheme or interface, or toggle a plugin. Plugin commits return the new catalog revision in data.revision",
     project_launch Launch => "Launch an independent Rune window",
     project_remove Removal => "Remove a project or preset",
     config_scope_test ScopeTest => "Probe dictionary scope with synthetic entries",

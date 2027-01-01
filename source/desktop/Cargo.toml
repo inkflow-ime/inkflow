@@ -19,6 +19,9 @@ libc.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 sha2 = "0.10"
+ring = "0.17"
+semver = "1"
+reqwest = { version="0.12.28", default-features=false, features=["rustls-tls","blocking"] }
 tempfile = "3"
 zip = { version = "=9.10.1", default-features = false, features = ["deflate-flate2"] }
 flate2 = {version = "1", default-features = false, features = ["rust_backend"]}

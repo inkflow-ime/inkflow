@@ -141,19 +141,9 @@ impl Store {
                         && old["install"] == book["installs"][name],
                 operations::Failure("conflict")
             );
-            for k in inkflow_project_data::schemes::TABLES {
-                if let Some(meta) = src.get(k) {
-                    inkflow_project_data::resources::verify(&self.home, meta)
-                        .map_err(|_| operations::Failure("resource_error"))?;
-                }
-            }
-            if !preview {
-                self.validate_scheme(src)?
-            }
             let mut source = src.clone();
-            if let Some(values) = current.get("values") {
-                source["values"] = values.clone();
-            }
+            self.prepare_scheme(&mut source, current)?;
+            self.validate_scheme_runtime(&source, preview)?;
             let version = digest_json(&source);
             source["version"] = json!(version);
             if current.is_null() {
@@ -177,6 +167,11 @@ impl Store {
                 operations::Failure("conflict")
             );
             if preview {
+                packages::validate(&self.home, plugin).context(operations::Issue::new(
+                    "invalid_resource",
+                    "preset.plugins.*.resources",
+                    "Install and verify each referenced resource before applying the preset.",
+                ))?;
                 let mut src = plugin.clone();
                 let entry = Self::split_project(&mut src, current, |v| {
                     let data = serde_json::to_vec(v)?;
@@ -434,7 +429,16 @@ impl Store {
         }
         next["owners"].as_object_mut().unwrap().remove(id);
         let report = json!({"id":id,"removed":removed,"preserved":kept});
-        if !preview {
+        if preview {
+            if let Some(key) = detach {
+                self.removable_ui(
+                    None,
+                    key,
+                    owner["ui"]["revision"].as_str().context("invalid_ui")?,
+                )?;
+            }
+            self.check_preset_state(&before, &next)?;
+        } else {
             self.commit(false, |tx| {
                 let mut saved = V::Null;
                 if let Some(key) = detach {
@@ -454,6 +458,17 @@ impl Store {
         }
         Ok(report)
     }
+    fn check_preset_state(&self, from: &V, to: &V) -> Result<()> {
+        programs::check_book(&to["schemes"])?;
+        collections::validate(&to["prefs"])?;
+        let previous = plugin_source::directory(&self.home, from["plugins"].clone())
+            .map_err(anyhow::Error::msg)?;
+        let next = plugin_source::verified_directory(&self.home, to["plugins"].clone())
+            .map_err(anyhow::Error::msg)?;
+        self.validate_catalog(&previous, &next)?;
+        self.preview_routes(&to["prefs"], &to["schemes"], &next)?;
+        Ok(())
+    }
     pub(super) fn restore_preset(
         &self,
         before: &V,
@@ -461,11 +476,29 @@ impl Store {
         added: &V,
         removed: &V,
         replaced: &V,
+        preview: bool,
     ) -> Result<V> {
         ensure!(
             self.preset_state()? == *after,
             operations::Failure("conflict")
         );
+        if preview {
+            self.check_preset_state(after, before)?;
+            if let Some(key) = removed["id"].as_str() {
+                ensure!(
+                    themes::id(key)
+                        && key.starts_with("studio-")
+                        && !self.theme_dir(key).try_exists()?
+                        && !self.home.join("themes").join(key).try_exists()?,
+                    operations::Failure("conflict")
+                );
+                self.expand_ui(removed["files"].clone())?;
+            }
+            if let Some(key) = added["id"].as_str() {
+                self.check_update(key, added["revision"].as_str().context("invalid_ui")?)?;
+            }
+            return Ok(V::Null);
+        }
         self.commit(true, |tx| {
             if let Some(key) = removed["id"].as_str() {
                 ensure!(

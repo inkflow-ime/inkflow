@@ -617,7 +617,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-core"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "inkflow-engine",
  "inkflow-plugin-client",
@@ -629,7 +629,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-engine"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "cc",
  "inkflow-lexicon",
@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-lexicon"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "memmap2",
  "serde",
@@ -665,7 +665,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-panel"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "base64 0.22.1",
  "inkflow-project-data",
@@ -690,7 +690,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-plugin-client"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "inkflow-project-data",
  "libc",
@@ -699,7 +699,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-project-data"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "memmap2",
  "serde_json",
@@ -709,7 +709,7 @@ dependencies = [
 
 [[package]]
 name = "inkflow-services"
-version = "0.18.0"
+version = "0.1.0-beta.1"
 dependencies = [
  "base64 0.22.1",
  "futures-util",
@@ -1426,9 +1426,12 @@ dependencies = [
  "libc",
  "procwatch",
  "raw-window-handle",
+ "rune-a11y",
  "rune-core",
  "rune-cpu-boot",
+ "rune-dbus",
  "rune-devtools",
+ "rune-edit",
  "rune-el",
  "rune-gpu",
  "rune-host",
@@ -1455,8 +1458,17 @@ dependencies = [
  "rune-wayland",
  "rune-win32",
  "rune-window",
+ "rune-x11",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "rune-a11y"
+version = "0.0.1"
+dependencies = [
+ "rune-core",
+ "rune-text-types",
 ]
 
 [[package]]
@@ -1537,11 +1549,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-edit"
+version = "0.0.1"
+dependencies = [
+ "js-sys",
+ "rune-core",
+ "rune-text-types",
+]
+
+[[package]]
 name = "rune-el"
 version = "0.0.1"
 dependencies = [
  "procwatch",
+ "rune-a11y",
  "rune-core",
+ "rune-edit",
  "rune-image",
  "rune-json",
  "rune-layout",
@@ -1591,8 +1614,10 @@ dependencies = [
  "libc",
  "procwatch",
  "raw-window-handle",
+ "rune-a11y",
  "rune-core",
  "rune-cpu-boot",
+ "rune-dbus",
  "rune-el",
  "rune-gpu",
  "rune-image",
@@ -1612,6 +1637,7 @@ dependencies = [
  "rune-wayland",
  "rune-win32",
  "rune-window",
+ "rune-x11",
  "web-sys",
 ]
 
@@ -1624,6 +1650,7 @@ dependencies = [
  "rune-core",
  "rune-deflate",
  "rune-objc",
+ "rune-svg",
  "rune-vector",
  "rune-win32",
 ]
@@ -1758,7 +1785,9 @@ version = "0.0.1"
 dependencies = [
  "bytemuck",
  "procwatch",
+ "rune-a11y",
  "rune-core",
+ "rune-edit",
  "rune-el",
  "rune-image",
  "rune-json",
@@ -1777,6 +1806,7 @@ name = "rune-runtime-a11y"
 version = "0.0.1"
 dependencies = [
  "procwatch",
+ "rune-a11y",
  "rune-core",
  "rune-el",
  "rune-json",
@@ -1793,6 +1823,7 @@ dependencies = [
  "bytemuck",
  "procwatch",
  "rune-core",
+ "rune-edit",
  "rune-el",
  "rune-image",
  "rune-layout",
@@ -1820,6 +1851,7 @@ dependencies = [
  "libc",
  "raw-window-handle",
  "rune-core",
+ "rune-dbus",
  "rune-el",
  "rune-gpu",
  "rune-host",
@@ -1832,6 +1864,7 @@ dependencies = [
  "rune-wayland",
  "rune-win32",
  "rune-window",
+ "rune-x11",
  "wasm-bindgen",
  "web-sys",
 ]
@@ -1849,6 +1882,7 @@ name = "rune-svg"
 version = "0.0.1"
 dependencies = [
  "rune-core",
+ "rune-deflate",
 ]
 
 [[package]]
@@ -1935,6 +1969,7 @@ dependencies = [
  "rune-objc",
  "rune-wayland",
  "rune-win32",
+ "rune-x11",
  "wasm-bindgen",
 ]
 
@@ -2007,11 +2042,20 @@ dependencies = [
  "rune-alloc",
  "rune-core",
  "rune-objc",
+ "rune-unix",
  "rune-wayland",
  "rune-win32",
+ "rune-x11",
  "rune-xkb",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "rune-x11"
+version = "0.0.1"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

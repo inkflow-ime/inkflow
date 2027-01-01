@@ -6,14 +6,12 @@
 
 ## 安装与启动
 
-系统需要 Windows 11 x64 和中文（简体，中国）语言。安装需要管理员权限。保留旧版，先运行新包预检。提示安装目录冲突时，卸载旧版再重新运行。两种安装方式任选其一。安装位置为 `%ProgramFiles%\InkFlow-Preview`，不会更改默认输入法。
+Windows 11 x64 需要中文（简体，中国）语言。以普通用户启动安装程序，在系统提示时授权。机器安装位置为 `%ProgramFiles%\InkFlow`。保留用户档案和默认输入法。
 
-1. 双击 `InkFlow-Windows11-x64-Setup.exe`，完成安装后从开始菜单打开 **InkFlow**。托盘和输入服务由普通用户运行。
+1. 双击 `InkFlow-<版本>-Windows11-x64-Setup.exe`，完成安装后从开始菜单打开 **InkFlow**。托盘和输入服务由普通用户运行。
 2. 按 Win + 空格选择 InkFlow。若未列出，可在“时间和语言 → 语言和区域 → 中文（简体，中国）→ 语言选项 → 添加键盘”中查找，必要时注销后重新登录。
 3. 分别在 64 位和 32 位桌面编辑器内输入 `nihao`，按空格确认“你好”。点击托盘图标可设置登录时自动启动、重启输入服务或退出。
 4. 如需开机后自动运行，在托盘菜单勾选“登录时自动启动”。默认关闭，只为当前用户写入 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 下的 `InkFlow Preview`，再次点击可取消。退出托盘会结束本会话由它启动的输入和渲染进程，保留登录启动选择。
-
-也可解压 `InkFlow-Windows11-x64-Preview.zip`，在管理员 PowerShell 中执行 `./Install.ps1`，再从普通用户会话执行 `./Start.ps1` 或使用开始菜单。
 
 ### 状态提示
 
@@ -21,7 +19,7 @@
 
 ### 卸载
 
-切换到其他输入法，关闭相关应用。建议各使用者先在自己的会话关闭登录启动并退出托盘，尤其是用其他管理员账户卸载时。安装程序版从“设置 → 应用 → 已安装的应用”卸载。脚本版从解压目录用管理员 PowerShell 执行 `./Uninstall.ps1`。两种方式都保留 `%LOCALAPPDATA%\InkFlow` 下的词库、主题和偏好。DLL 被占用时按提示重启或注销后重试。
+切换到其他输入法，关闭相关应用。建议各使用者先在自己的会话关闭登录启动并退出托盘，尤其是用其他管理员账户卸载时。从“设置 → 应用 → 已安装的应用”卸载。保留 `%LOCALAPPDATA%\InkFlow` 下的词库、主题和偏好。DLL 被占用时注销后重试。
 
 ## 输入偏好
 
@@ -88,7 +86,7 @@ rustup toolchain install "$rust-x86_64-pc-windows-msvc" --profile minimal
 ./build.ps1
 ```
 
-如果默认 Rust 主机为 GNU，请在使用 MSVC 主机工具链的终端运行。首次构建会下载锁定的 Cargo 依赖、Rune、PsychoScript、词库及模型。产物为 `build/dist/InkFlow-Windows11-x64-Setup.exe` 和 `build/dist/InkFlow-Windows11-x64-Preview.zip`。构建过程不注册 DLL。
+如果默认 Rust 主机为 GNU，请在使用 MSVC 主机工具链的终端运行。首次构建会下载锁定的 Cargo 依赖、Rune、PsychoScript、词库及模型。产物为 `build/dist/InkFlow-<版本>-Windows11-x64-Setup.exe`。构建过程不注册 DLL。
 
 Windows 构建使用 Release 优化，另生成 SHA-256 和逐文件清单。在仓库根目录运行 `python -B source/windows/release/verify.py build/dist` 核对打包结果。签名机用 `./build.ps1 -Sign`，需要指定证书和时间戳服务。完整步骤见仓库中的 `source/windows/release/README.md`。
 

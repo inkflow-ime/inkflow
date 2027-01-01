@@ -110,11 +110,32 @@ impl Store {
     }
 
     pub(super) fn run_dictionary(&self, request: V, profile: &Path) -> Result<V> {
+        use operations::Issue;
         let root = self.active_root();
+        #[cfg(windows)]
+        let helper = root.join("InkFlow-Dict.exe");
+        #[cfg(not(windows))]
+        let helper = root.join("lib/inkflow-dict");
+        let unavailable = || {
+            Issue::new(
+                "dictionary_unavailable",
+                "runtime.dictionary",
+                "Check executable permissions and dependencies of inkflow-dict (Windows: InkFlow-Dict.exe). Repair the InkFlow installation.",
+            )
+        };
+        ensure!(
+            helper.try_exists().with_context(unavailable)?,
+            Issue::new(
+                "dictionary_missing",
+                "runtime.dictionary",
+                "Restore lib/inkflow-dict (Windows: InkFlow-Dict.exe) from the matching InkFlow installation.",
+            )
+        );
+        ensure!(helper.is_file(), unavailable());
         #[cfg(windows)]
         let mut command = {
             use std::os::windows::process::CommandExt;
-            let mut cmd = Command::new(root.join("InkFlow-Dict.exe"));
+            let mut cmd = Command::new(&helper);
             cmd.creation_flags(0x08000000)
                 .arg(root.join("resources"))
                 .arg(profile);
@@ -124,7 +145,7 @@ impl Store {
         let mut command = {
             let mut cmd = Command::new("/usr/bin/timeout");
             cmd.arg("30")
-                .arg(root.join("lib/inkflow-dict"))
+                .arg(&helper)
                 .arg(root.join("resources"))
                 .arg(profile);
             cmd
@@ -133,16 +154,35 @@ impl Store {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
-            .spawn()?;
-        serde_json::to_writer(proc.stdin.take().unwrap(), &request)?;
-        let out = proc.wait_with_output()?;
+            .spawn()
+            .with_context(unavailable)?;
+        // A launcher failure can close stdin before the request is written.
+        // Reap the child and report its exit status before reporting a broken pipe.
+        let sent = serde_json::to_writer(proc.stdin.take().unwrap(), &request);
+        let out = proc.wait_with_output().with_context(unavailable)?;
+        #[cfg(not(windows))]
+        match out.status.code() {
+            Some(124) => bail!(Issue::new(
+                "dictionary_timeout",
+                "runtime.dictionary",
+                "The dictionary helper exceeded 30 seconds. Reduce the trial or check the installation."
+            )),
+            Some(125..=127) => bail!(unavailable()),
+            _ => {}
+        }
         ensure!(
             out.status.success(),
-            locale::message(
-                "词库操作失败 {}",
-                &[&String::from_utf8_lossy(&out.stderr).trim()]
+            Issue::new(
+                "dictionary_failed",
+                "runtime.dictionary",
+                "The dictionary helper rejected the trial or exited abnormally. Check the selected scheme and its resources.",
             )
         );
-        Ok(serde_json::from_slice(&out.stdout)?)
+        sent.with_context(unavailable)?;
+        serde_json::from_slice(&out.stdout).context(Issue::new(
+            "dictionary_protocol",
+            "runtime.dictionary",
+            "The helper returned invalid JSON. Use matching CLI and dictionary helper versions.",
+        ))
     }
 }

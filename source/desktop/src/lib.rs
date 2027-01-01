@@ -44,12 +44,7 @@ pub mod themes;
 mod windows;
 
 const PROFILE_FORMAT: &str = "inkflow-settings-11";
-pub const IDENT: &str = concat!(
-    "InkFlow ",
-    env!("CARGO_PKG_VERSION_MAJOR"),
-    ".",
-    env!("CARGO_PKG_VERSION_MINOR")
-);
+pub mod updates;
 const BASE_POLICIES: [&str; 8] = [
     "default",
     "process",
@@ -362,7 +357,7 @@ impl Store {
         })
     }
     pub fn installed(&self) -> bool {
-        read(&self.base.join(".managed"), 64).is_ok_and(|s| s.trim() == IDENT)
+        updates::installed(&self.base)
     }
     pub fn active_root(&self) -> &Path {
         if self.installed()
@@ -611,7 +606,7 @@ impl Store {
         }
         let current = self.prefs()?;
         let version = Self::scope_revision(&patch, &current);
-        if !preview && ((remote && version.is_some()) || revision.is_some()) {
+        if (!preview && remote && version.is_some()) || revision.is_some() {
             ensure!(
                 revision == version.as_deref(),
                 operations::Failure("conflict")
@@ -671,7 +666,25 @@ impl Store {
         for (group, row) in patch.as_object().context("无效修改")? {
             if matches!(group.as_str(), "settings" | "shortcuts") {
                 for k in row.as_object().context("设置格式错误")?.keys() {
-                    ensure!(frontend.supports(group, k), operations::Failure("unsupported"));
+                    let field = operations::Issue::key(group, k);
+                    ensure!(
+                        REG[group].get(k).is_some()
+                            || group == "shortcuts"
+                                && (DEFAULT["shortcuts"].get(k).is_some() || extension_key(k)),
+                        operations::Issue::new(
+                            "unknown_field",
+                            field.clone(),
+                            "Use an action or setting listed by config describe."
+                        )
+                    );
+                    ensure!(
+                        frontend.supports(group, k),
+                        operations::Issue::new(
+                            "unsupported",
+                            field,
+                            "Choose an action or setting supported by this frontend in config describe."
+                        )
+                    );
                 }
             }
         }
@@ -680,39 +693,78 @@ impl Store {
     fn prepare_patch(&self, old: &V, patch: &V, remote: bool) -> Result<(V, V)> {
         collections::validate_scopes(old)?;
         let mut new = old.clone();
-        ensure!(!empty(patch), "未指定修改项");
+        ensure!(
+            !empty(patch),
+            operations::Issue::new(
+                "empty_patch",
+                "$",
+                "Supply at least one configuration group with changes."
+            )
+        );
         if remote {
             self.access(patch)?;
         }
         for (group, row) in patch.as_object().context("无效修改")? {
             ensure!(GROUPS.contains(&group.as_str()), "未知配置组");
             let row = row.as_object().context("设置必须是对象")?;
-            ensure!(!row.is_empty() && row.len() <= 10000, "无效配置数量");
+            ensure!(
+                !row.is_empty() && row.len() <= 10000,
+                operations::Issue::new(
+                    "invalid_count",
+                    group,
+                    "Supply between 1 and 10000 entries."
+                )
+            );
             for (k, v) in row {
                 match group.as_str() {
                     "settings" if k == "scheme" => {
-                        let name = v.as_str().context("无效方案")?;
+                        let name = v.as_str().context(operations::Issue::new(
+                            "invalid_setting",
+                            "settings.scheme",
+                            "Use a string ID from project list.",
+                        ))?;
                         ensure!(
                             name.is_empty()
                                 || schemes::CATALOG.profiles.contains_key(name)
                                 || self.book()?["items"][name].is_object(),
-                            "未知方案"
+                            operations::Issue::new(
+                                "missing_scheme",
+                                "settings.scheme",
+                                "Choose an installed ID from project list."
+                            )
                         );
                     }
                     "settings" => {
-                        ensure!(valid(k, v), locale::message("配置项或类型无效 {}", &[&k]))
+                        ensure!(
+                            valid(k, v),
+                            operations::Issue::new(
+                                "invalid_setting",
+                                operations::Issue::key(group, k),
+                                "Use the type, range or enum declared by config describe."
+                            )
+                            .expected(REG["settings"][k].clone(), v)
+                        )
                     }
                     "shortcuts" if v.is_null() => {
-                        ensure!(DEFAULT["shortcuts"].get(k).is_some() || extension_key(k),operations::Failure("invalid_key"));
+                        ensure!(
+                            DEFAULT["shortcuts"].get(k).is_some() || extension_key(k),
+                            operations::Failure("invalid_key")
+                        );
                         new[group].as_object_mut().unwrap().remove(k);
                         continue;
                     }
                     "shortcuts" if extension_key(k) => {
-                        let actions=self.action_directory()?;
-                        let action=actions.get(k).context(operations::Failure("unknown_action"))?;
-                        check_bindings(&json!({(k):v}),action["edit"]==true).context(operations::Failure("invalid_key"))?;
+                        let actions = self.action_directory()?;
+                        let action = actions
+                            .get(k)
+                            .context(operations::Failure("unknown_action"))?;
+                        check_bindings(&json!({(k):v}), action["edit"] == true)
+                            .context(operations::Failure("invalid_key"))?;
                     }
-                    "shortcuts" => ensure!(DEFAULT["shortcuts"].get(k).is_some(), "未知快捷键"),
+                    "shortcuts" => {
+                        ensure!(DEFAULT["shortcuts"].get(k).is_some(), "未知快捷键");
+                        validate_bindings(&json!({(k):v})).context(operations::Issue::new("invalid_key",operations::Issue::key(group,k),"Use config describe for actions and modifiers in Control+Alt+Super+Shift order."))?;
+                    }
                     "pack_scopes" if v.is_null() => {
                         ensure!(
                             old["packs"].get(k).is_some() || patch["packs"].get(k).is_some(),
@@ -738,14 +790,25 @@ impl Store {
                         continue;
                     }
                     _ => {
-                        ensure!(valid_rule_key(k), "无效的应用或窗口条件");
+                        ensure!(
+                            valid_rule_key(k),
+                            operations::Issue::new(
+                                "invalid_app",
+                                "applications.*",
+                                "Check config describe.window_rule for supported application keys."
+                            )
+                        );
                         if v.is_null() {
                             new[group].as_object_mut().unwrap().remove(k);
                             continue;
                         }
                         ensure!(
                             v.as_str().is_some_and(|policy| valid_rule(k, policy)),
-                            "应用规则无效"
+                            operations::Issue::new(
+                                "invalid_policy",
+                                "applications.*",
+                                "Use an application mode supported by config describe."
+                            )
                         );
                     }
                 }
@@ -783,9 +846,11 @@ impl Store {
         }
         let apply = !preview && !empty(&delta);
         let mut result = json!({"changes":delta,"applied":apply});
-        if preview && (patch.get("shortcuts").is_some() || patch["settings"].get("scheme").is_some()) {
-            let plugins=plugin_source::directory(&self.home,self.plugin_index()?).map_err(anyhow::Error::msg)?;
-            result["routing"]=self.preview_routes(&new,&self.book()?,&plugins)?;
+        if preview
+            && (patch.get("shortcuts").is_some() || patch["settings"].get("scheme").is_some())
+        {
+            let plugins = self.locked_plugins()?;
+            result["routing"] = self.preview_routes(&new, &self.book()?, &plugins)?;
         }
         if ["scheme", "mixed", "learning", "output_script"]
             .iter()
@@ -816,7 +881,7 @@ impl Store {
         }
         Ok(result)
     }
-    pub fn undo(&self, remote: bool) -> Result<V> {
+    pub fn undo(&self, remote: bool, preview: bool) -> Result<V> {
         let guard = self.lock()?;
         let mut history = self.history()?;
         let action = history.pop().context("没有可撤销的 AI 修改")?;
@@ -828,6 +893,7 @@ impl Store {
                 &action["added"],
                 &action["removed"],
                 &action["replaced"],
+                preview,
             );
         }
         if action["ui_remove"] == true {
@@ -837,6 +903,14 @@ impl Store {
                 "invalid_history"
             );
             let files = self.expand_ui(before["files"].clone())?;
+            ensure!(
+                !self.theme_dir(key).try_exists()?
+                    && !self.home.join("themes").join(key).try_exists()?,
+                operations::Failure("conflict")
+            );
+            if preview {
+                return Ok(V::Null);
+            }
             return self.commit(true, |tx| {
                 self.stage_theme(tx, true, key, &files)?;
                 self.stage_theme(tx, false, key, &files)?;
@@ -845,6 +919,14 @@ impl Store {
         }
         if action["ui_create"] == true {
             let key = after["id"].as_str().context("invalid_history")?;
+            if preview {
+                self.removable_ui(
+                    None,
+                    key,
+                    after["revision"].as_str().context("invalid_history")?,
+                )?;
+                return Ok(V::Null);
+            }
             return self.commit(true, |tx| {
                 self.detach_ui(
                     tx,
@@ -859,6 +941,9 @@ impl Store {
                 self.input_order()?["priorities"] == *after,
                 "revision_conflict"
             );
+            if preview {
+                return Ok(V::Null);
+            }
             self.commit(true, |tx| {
                 tx.text("priorities", before.to_string());
                 Ok(())
@@ -867,16 +952,27 @@ impl Store {
         }
         if action["plugin"] == true {
             drop(guard);
-            return self.undo_plugin(&action, remote);
+            return self.undo_plugin(&action, remote, preview);
         }
 
         if action["program"] == true {
-            return self.undo_program(before, after, remote, &action["linked"]);
+            return self.undo_program(before, after, remote, &action["linked"], preview);
         }
         let result = if action["theme_edit"] == true {
+            if preview {
+                self.check_update(
+                    after["id"].as_str().context("invalid_history")?,
+                    after["revision"].as_str().context("invalid_history")?,
+                )?;
+                self.expand_ui(before["files"].clone())?;
+                return Ok(V::Null);
+            }
             self.commit(true, |tx| self.restore_theme(tx, before, after))?
         } else if action["theme"] == true {
-            self.commit(true, |tx| self.undo_theme(tx, before, after))?
+            if preview {
+                return self.undo_theme(None, before, after);
+            }
+            self.commit(true, |tx| self.undo_theme(Some(tx), before, after))?
         } else {
             if remote {
                 self.access(before)?;
@@ -893,10 +989,10 @@ impl Store {
                     ensure!(now[group][k] == *v, "已手动修改，未覆盖当前设置");
                 }
             }
-            self.patch_from(now, before, remote, false, true)?
+            self.patch_from(now, before, remote, preview, true)?
         };
         drop(guard);
-        if before["settings"].get("renderer").is_some() {
+        if !preview && before["settings"].get("renderer").is_some() {
             let _ = health::command("ReloadDisplay");
         }
         Ok(result)
@@ -908,15 +1004,27 @@ impl Store {
     pub fn import_profile(&self, raw: &V, preview: bool) -> Result<V> {
         ensure!(
             raw["format"] == PROFILE_FORMAT,
-            "不支持此设置文件版本，请使用 inkflow-settings-11 格式"
+            operations::Issue::new(
+                "invalid_profile",
+                "profile.format",
+                "Use the format from config export."
+            )
         );
         ensure!(
             raw.as_object()
                 .is_some_and(|obj| obj.len() == GROUPS.len() + 1)
                 && GROUPS.iter().all(|&key| raw[key].is_object()),
-            operations::Failure("invalid_request")
+            operations::Issue::new(
+                "invalid_profile",
+                "profile",
+                "Include all six config export groups, even empty ones."
+            )
         );
-        let values = decode(&raw["settings"])?;
+        let values = decode(&raw["settings"]).context(operations::Issue::new(
+            "invalid_settings",
+            "profile.settings",
+            "Use settings from config export without changing the storage format.",
+        ))?;
         ensure!(
             wire(&values) == raw["settings"],
             operations::Failure("invalid_request")
@@ -926,7 +1034,8 @@ impl Store {
         let prev = self.prefs()?;
         // An export contains all defaults, including settings unavailable on
         // this frontend. Only actual changes require frontend support.
-        let mut patch = json!({"settings":group_diff(&prev["settings"],&values),"shortcuts":raw["shortcuts"]});
+        let mut patch =
+            json!({"settings":group_diff(&prev["settings"],&values),"shortcuts":raw["shortcuts"]});
         for k in prev["shortcuts"]
             .as_object()
             .unwrap()
@@ -947,8 +1056,10 @@ impl Store {
                 patch[group] = V::Object(entries);
             }
         }
-        patch.as_object_mut().unwrap().retain(|_,v|!empty(v));
-        if empty(&patch){return Ok(json!({"changes":{},"applied":false}))}
+        patch.as_object_mut().unwrap().retain(|_, v| !empty(v));
+        if empty(&patch) {
+            return Ok(json!({"changes":{},"applied":false}));
+        }
         let result = self.patch_from(prev, &patch, true, preview, false)?;
         drop(guard);
         if !preview

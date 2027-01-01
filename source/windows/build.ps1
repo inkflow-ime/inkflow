@@ -25,9 +25,12 @@ function Invoke-InkFlowBuild {
 }
 
 Push-Location (Join-Path $PSScriptRoot '../..')
+$oldTargetFlags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS
 try {
     $rust = '+' + (Get-Content -Raw -LiteralPath 'source/pins.json' | ConvertFrom-Json).rust
     $target = 'x86_64-pc-windows-msvc'
+    # Match the native targets and avoid requiring a separate VC runtime install.
+    $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-Ctarget-feature=+crt-static'
     $work = Join-Path $PWD 'build/windows/msvc'
     if ($Voice) {
         Invoke-InkFlowBuild 'python' @('-B','source/prepare.py')
@@ -89,5 +92,6 @@ try {
         Invoke-InkFlowBuild 'python' $pack
     }
 } finally {
+    $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = $oldTargetFlags
     Pop-Location
 }

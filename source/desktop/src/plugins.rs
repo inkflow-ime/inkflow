@@ -4,6 +4,24 @@ use inkflow_plugins::{catalog, diagnostics};
 use plugin_source as project;
 use programs::{hash, key, validate_jobs};
 
+pub(super) const ID_PATTERN: &str = "^[a-z0-9_]{1,48}$";
+
+pub(super) fn check_id(id: &V) -> Result<()> {
+    ensure!(id.as_str().is_some_and(key), operations::Issue::new(
+        "invalid_id", "id",
+        "Use 1–48 lowercase ASCII letters, digits or underscores. Replace hyphens with underscores, e.g. nihao_greeting.",
+    ).expected(json!({"type":"string","pattern":ID_PATTERN}), id));
+    Ok(())
+}
+
+pub(super) fn check_revision(current: &str, supplied: &str) -> Result<()> {
+    ensure!(current == supplied, operations::Issue::new(
+        "conflict", "revision",
+        "Plugin catalog changed. Review project list data.plugins, then preview again using data.plugins.revision. Do not reuse a previous preview_id.",
+    ).expected(json!(current), &json!(supplied)));
+    Ok(())
+}
+
 fn option_valid(spec: &V, name: &str, v: &V) -> bool {
     if spec["type"] == "device" {
         return v.as_str().is_some_and(|s| {
@@ -201,12 +219,19 @@ impl Store {
         // Only immutable objects are accessed after the publication lock is released.
         project::directory(&self.home, index).map_err(anyhow::Error::msg)
     }
+    // Caller already holds the publication lock.
+    pub(super) fn locked_plugins(&self) -> Result<V> {
+        project::directory(&self.home, self.plugin_index()?).map_err(anyhow::Error::msg)
+    }
     fn lock_plugin(&self, expected: &V) -> Result<File> {
         let guard = self.lock()?;
-        ensure!(
-            self.plugin_index()? == *expected,
-            "revision_conflict 请重新读取插件目录"
-        );
+        let current = self.plugin_index()?;
+        if current != *expected {
+            return Err(operations::Issue::new(
+                "conflict", "revision",
+                "Plugin catalog changed during publication. Review project list data.plugins and preview again with data.plugins.revision.",
+            ).into());
+        }
         Ok(guard)
     }
     fn plugin_capabilities(&self) -> V {
@@ -284,7 +309,8 @@ impl Store {
     }
     pub fn plugin_read(&self, id: Option<&str>, assets: bool) -> Result<V> {
         let b = self.plugin_book()?;
-        let id = id.context("请指定插件 ID")?;
+        let id = id.context(operations::Issue::new("missing_field", "id", "Choose a plugin ID from project list."))?;
+        check_id(&json!(id))?;
         let p = b["items"].get(id).context("插件未安装")?;
         if let Some(reason) = p["$error"].as_str() {
             bail!("plugin_unavailable {id} {reason}");
@@ -313,6 +339,8 @@ impl Store {
     pub fn plugin_sdk(&self, part: &str) -> Result<V> {
         Ok(match part {
             "overview" => json!({"capabilities":self.plugin_capabilities(),
+                "id_pattern":ID_PATTERN,
+                "revision":"Start with project list data.plugins.revision. Each successful plugin commit returns data.revision for the next plugin catalog change.",
                 "connections":"connection describe",
                 "parts":["guide","types","native","example","writer"],
                 "read":"Use project sdk with part for details. project read returns reusable view assets. Keep reuse unchanged on apply or pass include_assets=true to read all images."}),
@@ -328,40 +356,51 @@ impl Store {
             _ => bail!("unknown_part"),
         })
     }
-    fn validate_plugin(&self, p: &V, current: &V) -> Result<()> {
-        self.check_project(p, current, false)
-    }
     pub(super) fn check_project(&self, p: &V, current: &V, static_only: bool) -> Result<()> {
+        for k in p
+            .as_object()
+            .context(operations::Issue::new(
+                "invalid_request",
+                "$",
+                "Supply a plugin object.",
+            ))?
+            .keys()
+        {
+            ensure!(
+                matches!(
+                    k.as_str(),
+                    "id" | "name"
+                        | "entry"
+                        | "files"
+                        | "actions"
+                        | "events"
+                        | "extension"
+                        | "input"
+                        | "channels"
+                        | "settings"
+                        | "options"
+                        | "views"
+                        | "services"
+                        | "jobs"
+                        | "resources"
+                        | "workers"
+                        | "sockets"
+                        | "imports"
+                        | "exports"
+                        | "requires"
+                        | "optional"
+                ),
+                operations::Issue::new(
+                    "unknown_field",
+                    operations::Issue::key("", k),
+                    "Remove fields not declared by project sdk for plugins."
+                )
+            );
+        }
+        check_id(&p["id"])?;
         ensure!(
-            p.as_object().is_some_and(|o| o.keys().all(|k| matches!(
-                k.as_str(),
-                "id" | "name"
-                    | "entry"
-                    | "files"
-                    | "actions"
-                    | "events"
-                    | "extension"
-                    | "input"
-                    | "channels"
-                    | "settings"
-                    | "options"
-                    | "views"
-                    | "services"
-                    | "jobs"
-                    | "resources"
-                    | "workers"
-                    | "sockets"
-                    | "imports"
-                    | "exports"
-                    | "requires"
-                    | "optional"
-            ))),
-            "未知插件字段"
-        );
-        ensure!(
-            p["id"].as_str().is_some_and(key)
-                && p["name"].as_str().is_some_and(|s| !s.trim().is_empty()),
-            "插件名称或 ID 无效"
+            p["name"].as_str().is_some_and(|s| !s.trim().is_empty()),
+            operations::Issue::new("invalid_name", "name", "Supply a non-empty plugin name.")
         );
         for field in [
             "settings",
@@ -375,35 +414,60 @@ impl Store {
             "imports",
             "exports",
         ] {
-            ensure!(p.get(field).is_none_or(V::is_object), "无效字段 {field}");
+            ensure!(
+                p.get(field).is_none_or(V::is_object),
+                operations::Issue::new("invalid_request", field, "Supply a JSON object.")
+            );
         }
         ensure!(
             p["files"]
                 .as_object()
                 .is_some_and(|files| files.iter().all(|(k, v)| !k.is_empty() && v.is_string())),
-            "缺少脚本文件"
+            operations::Issue::new(
+                "invalid_files",
+                "files",
+                "Provide a map of script names to source strings."
+            )
         );
         ensure!(
             p.get("events")
                 .is_none_or(|ev| ev.as_array().is_some_and(|l| l
                     .iter()
                     .all(|v| v.as_str().is_some_and(|s| project::EVENTS.contains(&s))))),
-            "未知订阅事件"
+            operations::Issue::new(
+                "invalid_event",
+                "events",
+                "Choose event names from the plugin SDK."
+            )
         );
         if let Some(input) = p.get("input") {
-            for r in project::pipeline::rules(p["id"].as_str().unwrap(), input)
-                .map_err(anyhow::Error::msg)?
-            {
+            for r in project::pipeline::rules(p["id"].as_str().unwrap(), input).map_err(|_| {
+                operations::Issue::new(
+                    "invalid_input",
+                    "input",
+                    "Check each input rule operation and required fields in the plugin SDK.",
+                )
+            })? {
                 if r.scripted() {
-                    ensure!(p["jobs"].get(&r.to).is_some(), "缺少插件任务 {}", r.to);
+                    ensure!(
+                        p["jobs"].get(&r.to).is_some(),
+                        operations::Issue::new(
+                            "missing_job",
+                            "jobs",
+                            "Declare the task referenced by the input rule."
+                        )
+                    );
                 }
             }
         }
         catalog::validate_channels(p).map_err(anyhow::Error::msg)?;
         inkflow_project_data::extension::validate(p, true).map_err(operations::Failure)?;
-        for group in ["actions","commands"] {
-            for (_,a) in p["extension"][group].as_object().into_iter().flatten() {
-                if let Some(k)=a.get("key"){validate_bindings(&json!({"extension":k})).context(operations::Failure("invalid_key"))?}
+        for group in ["actions", "commands"] {
+            for (_, a) in p["extension"][group].as_object().into_iter().flatten() {
+                if let Some(k) = a.get("key") {
+                    validate_bindings(&json!({"extension":k}))
+                        .context(operations::Failure("invalid_key"))?
+                }
             }
         }
         for (name, a) in p["actions"].as_object().into_iter().flatten() {
@@ -434,13 +498,15 @@ impl Store {
                     let feature = name.as_str().context("invalid_capability")?;
                     ensure!(key(feature), "invalid_capability");
                     ensure!(
-                        kind != "requires" || feature=="capture" || self.frontend().plugin_features().contains(&feature),
+                        kind != "requires"
+                            || feature == "capture"
+                            || self.frontend().plugin_features().contains(&feature),
                         "missing_capability {feature}"
                     );
                 }
             }
         }
-        packages::validate_refs(&self.home,p,!static_only)?;
+        packages::validate_refs(&self.home, p, !static_only)?;
         inkflow_plugins::native::validate(p).map_err(anyhow::Error::msg)?;
         for (name, socket) in p["sockets"].as_object().into_iter().flatten() {
             ensure!(
@@ -462,7 +528,7 @@ impl Store {
         } else {
             inkflow_plugins::prepare(p).map(|_| ())
         }
-        .map_err(|e| anyhow::anyhow!("invalid_entry {} {e}", p["entry"]))?;
+        .map_err(|_| operations::Issue::new("invalid_entry","entry","Check the entry file, imports, syntax and default export. Use project check on the plugin."))?;
         let jobs = inkflow_services::jobs(p).context("缺少任务脚本")?;
         validate_jobs(&jobs)?;
         for script in jobs["scripts"].as_object().unwrap().values() {
@@ -523,11 +589,12 @@ impl Store {
         remote: bool,
     ) -> Result<V> {
         let before = self.plugin_book()?;
-        ensure!(
-            project::revision(&before) == revision,
-            "revision_conflict 请重新读取插件目录"
-        );
-        let id = edit["id"].as_str().context("缺少插件 ID")?;
+        check_revision(&project::revision(&before), revision)?;
+        let id = edit["id"].as_str().context(operations::Issue::new(
+            "missing_field",
+            "plugin.id",
+            "Choose an installed plugin from project list.",
+        ))?;
         let p = before["items"].get(id).context("插件未安装")?;
         let mut b = before.clone();
         ensure!(
@@ -550,7 +617,11 @@ impl Store {
                     ensure!(
                         p["options"].get(name).is_some()
                             && (v.is_null() || option_valid(&p["options"][name], name, v)),
-                        "无效选项 {name}"
+                        operations::Issue::new(
+                            "invalid_option",
+                            operations::Issue::key("plugin.options", name),
+                            "Use project read to check the option type and allowed values."
+                        )
                     );
                 } else {
                     let trigger = if p["extension"]["actions"].get(name).is_some() {
@@ -606,7 +677,13 @@ impl Store {
         )?;
         Ok(json!({"revision":revision,"priorities":order}))
     }
-    pub fn set_input_priority(&self, id: &str, priority: i64, expected: &str) -> Result<V> {
+    pub fn set_input_priority(
+        &self,
+        id: &str,
+        priority: i64,
+        expected: &str,
+        preview: bool,
+    ) -> Result<V> {
         let has_rules = self.plugin_book()?["items"][id].get("input").is_some();
         let _guard = self.lock()?;
         let mut current = self.input_order()?;
@@ -615,6 +692,9 @@ impl Store {
             (-1000..=1000).contains(&priority) && has_rules,
             "invalid_priority"
         );
+        if preview {
+            return Ok(json!({"id":id,"priority":priority}));
+        }
         if current["priorities"][id] == priority {
             return Ok(current);
         }
@@ -636,13 +716,11 @@ impl Store {
         enabled: Option<bool>,
         app: Option<&str>,
         rev: &str,
-        remote: bool,
+        preview: bool,
     ) -> Result<V> {
+        check_id(&json!(id))?;
         let before = self.plugin_book()?;
-        ensure!(
-            project::revision(&before) == rev,
-            "revision_conflict 请重新读取插件目录"
-        );
+        check_revision(&project::revision(&before), rev)?;
         ensure!(before["items"].get(id).is_some(), "插件未安装");
         let mut b = before.clone();
         ensure!(
@@ -659,22 +737,32 @@ impl Store {
         } else {
             b["enabled"][id] = json!(enabled.context("请指定 enabled")?);
         }
-        self.publish_plugin(&before, &b, &V::Null, None, remote)
+        if preview {
+            self.validate_catalog(&before, &b)?;
+            return self.preview_selection(&self.book()?, &b);
+        }
+        self.publish_plugin(&before, &b, &V::Null, None, true)
     }
     fn prepare_batch(&self, sources: Vec<V>, preview: bool) -> Result<Vec<V>> {
         let mut versions = std::collections::HashMap::new();
         let mut sources = sources;
         let mut existing = None;
-        for p in &mut sources {
+        for (i, p) in sources.iter_mut().enumerate() {
             // Resolve only an explicit reference to an earlier project in this
             // submission. Persist an exact digest, never a floating reference.
             if let Some(imports) = p.get_mut("imports").and_then(V::as_object_mut) {
                 for link in imports.values_mut() {
                     if link["version"] == "batch" {
-                        let id = link["plugin"].as_str().context("invalid_import")?;
-                        let exact: &String = versions
-                            .get(id)
-                            .context("batch_provider 请将提供方放在调用方之前")?;
+                        let id = link["plugin"].as_str().context(operations::Issue::new(
+                            "invalid_import",
+                            format!("plugins[{i}].imports.*.plugin"),
+                            "Specify the provider plugin ID.",
+                        ))?;
+                        let exact: &String = versions.get(id).context(operations::Issue::new(
+                            "batch_provider",
+                            format!("plugins[{i}].imports.*.plugin"),
+                            "Place the provider before this plugin in the batch.",
+                        ))?;
                         link["version"] = json!(exact);
                     }
                 }
@@ -688,12 +776,24 @@ impl Store {
             }
             let current = &existing.as_ref().unwrap_or(&V::Null)["items"]
                 [p["id"].as_str().unwrap_or_default()];
-            self.check_project(p, current, preview)?;
+            self.check_project(p, current, preview).map_err(|err| {
+                let prefix = format!("plugins[{i}]");
+                match err.downcast::<operations::Issue>() {
+                    Ok(mut issue) => {
+                        issue.field = format!("{prefix}.{}", issue.field);
+                        anyhow::Error::new(issue)
+                    }
+                    Err(e) => e.context(operations::PluginIndex(i)),
+                }
+            })?;
             let id = p["id"].as_str().unwrap().to_owned();
             ensure!(
                 versions.insert(id, project::logic_digest(p)).is_none(),
-                "duplicate_plugin {}",
-                p["id"]
+                operations::Issue::new(
+                    "duplicate_plugin",
+                    format!("plugins[{i}].id"),
+                    "Use each plugin ID once per batch."
+                )
             );
         }
         drop(existing);
@@ -704,12 +804,10 @@ impl Store {
         sources: Vec<V>,
         activate: bool,
         revision: &str,
+        shortcuts: Option<V>,
     ) -> Result<V> {
         let before = self.plugin_book()?;
-        ensure!(
-            project::revision(&before) == revision,
-            operations::Failure("conflict")
-        );
+        check_revision(&project::revision(&before), revision)?;
         let mut next = before.clone();
         let mut changes = vec![];
         for mut p in self.prepare_batch(sources, true)? {
@@ -728,9 +826,22 @@ impl Store {
             changes.push(risk);
         }
         let affected = self.validate_catalog(&before, &next)?;
-        let prefs = self.prefs()?;
-        let routing=self.preview_routes(&prefs,&self.book()?,&next)?;
+        let link = shortcuts
+            .map(|v| json!({"patch":{"shortcuts":v}}))
+            .unwrap_or_default();
+        let (prefs, _) = self.linked_shortcuts(&link, false, true)?;
+        let routing = self.preview_routes(&prefs, &self.book()?, &next)?;
         Ok(json!({"changes":changes,"affected":affected,"activate":activate,"routing":routing}))
+    }
+    pub(super) fn drop_plugin(b: &mut V, id: &str) -> Result<()> {
+        ensure!(b["items"].get(id).is_some(), "插件未安装");
+        for k in ["items", "enabled", "options", "keys"] {
+            b[k].as_object_mut().unwrap().remove(id);
+        }
+        for a in b["bindings"].as_object_mut().unwrap().values_mut() {
+            a.as_object_mut().unwrap().remove(id);
+        }
+        Ok(())
     }
     pub fn change_plugins(
         &self,
@@ -743,10 +854,7 @@ impl Store {
         ensure!(remove.is_some() || !sources.is_empty(), "empty_batch");
         let sources = self.prepare_batch(sources, false)?;
         let before = self.plugin_book()?;
-        ensure!(
-            project::revision(&before) == revision,
-            "revision_conflict 请重新读取插件目录"
-        );
+        check_revision(&project::revision(&before), revision)?;
         let mut b = before.clone();
         for p in sources {
             let id = p["id"].as_str().unwrap().to_owned();
@@ -766,20 +874,14 @@ impl Store {
             }
         }
         if let Some(id) = remove {
-            ensure!(b["items"].get(id).is_some(), "插件未安装");
-            for k in ["items", "enabled", "options", "keys"] {
-                b[k].as_object_mut().unwrap().remove(id);
-            }
-            for a in b["bindings"].as_object_mut().unwrap().values_mut() {
-                a.as_object_mut().unwrap().remove(id);
-            }
+            Self::drop_plugin(&mut b, id)?;
         }
         let link = shortcuts
             .map(|s| json!({"patch":{"shortcuts":s}}))
             .unwrap_or_default();
         self.publish_plugin(&before, &b, &link, None, true)
     }
-    pub(super) fn undo_plugin(&self, action: &V, remote: bool) -> Result<V> {
+    pub(super) fn undo_plugin(&self, action: &V, remote: bool, preview: bool) -> Result<V> {
         let (before, after, linked) = (&action["before"], &action["after"], &action["linked"]);
         let current = self.plugin_book()?;
         let mut index = project::references(&current);
@@ -800,11 +902,26 @@ impl Store {
         let restored = project::directory(&self.home, index).map_err(anyhow::Error::msg)?;
         for (id, source) in restored["items"].as_object().unwrap() {
             if current["items"][id] != *source {
-                self.validate_plugin(
-                    &project::complete(&self.home, source).map_err(anyhow::Error::msg)?,
-                    &V::Null,
-                )?;
+                let restored = project::complete(&self.home, source).map_err(anyhow::Error::msg)?;
+                if preview {
+                    packages::validate(&self.home, &restored).context(operations::Issue::new(
+                        "missing_resource",
+                        "history",
+                        "Restore the referenced plugin resources before undo.",
+                    ))?;
+                }
+                self.check_project(&restored, &V::Null, preview)?;
             }
+        }
+        if preview {
+            self.validate_catalog(&current, &restored)?;
+            let (prefs, _) = self.linked_shortcuts(linked, true, remote)?;
+            ensure!(
+                !action["priorities"].is_object()
+                    || self.input_order()?["priorities"] == action["retained"],
+                operations::Failure("conflict")
+            );
+            return self.preview_routes(&prefs, &self.book()?, &restored);
         }
         self.publish_plugin(&current, &restored, linked, Some(action), remote)
     }
@@ -832,7 +949,33 @@ impl Store {
             }
         }
         if let Err(e) = catalog::validate_change(before, after) {
-            bail!("{e} affected={}", json!(affected));
+            let (code, next) = match e.split_whitespace().next() {
+                Some("dependency_missing") => (
+                    "dependency_missing",
+                    "Install the provider first, or remove its consumers before removing it.",
+                ),
+                Some("dependency_disabled") => (
+                    "dependency_disabled",
+                    "Enable the provider for every application using its consumer.",
+                ),
+                Some("dependency_version") => (
+                    "dependency_version",
+                    "Update the import to the provider logicVersion from project list.",
+                ),
+                Some("dependency_cycle") => (
+                    "dependency_cycle",
+                    "Remove circular imports between plugins.",
+                ),
+                Some("export_missing") => (
+                    "export_missing",
+                    "Choose a job exported by the provider in project read.",
+                ),
+                _ => (
+                    "invalid_catalog",
+                    "Check plugin imports, exports and channel declarations against project sdk.",
+                ),
+            };
+            bail!(operations::Issue::new(code, "plugins.*.imports", next));
         }
         for group in ["options", "keys"] {
             for (id, values) in after[group].as_object().unwrap() {
@@ -893,15 +1036,22 @@ impl Store {
             if before["items"][id] == *source && !newly_selected {
                 continue;
             }
-            if inkflow_project_data::voice::uses(source) && inkflow_project_data::voice::selected(after,id) {
-                ensure!(inkflow_project_data::voice::ready(self.active_root(),true),operations::Failure("voice_required"));
+            if inkflow_project_data::voice::uses(source)
+                && inkflow_project_data::voice::selected(after, id)
+            {
+                ensure!(
+                    inkflow_project_data::voice::ready(self.active_root(), true),
+                    operations::Failure("voice_required")
+                );
             }
             ensure!(source.get("$error").is_none(), "project_unavailable {id}");
             for cap in source["requires"].as_array().into_iter().flatten() {
                 ensure!(
-                    cap=="capture" || self.frontend()
-                        .plugin_features()
-                        .contains(&cap.as_str().unwrap_or_default()),
+                    cap == "capture"
+                        || self
+                            .frontend()
+                            .plugin_features()
+                            .contains(&cap.as_str().unwrap_or_default()),
                     "missing_capability {id} {cap}"
                 );
             }
@@ -947,7 +1097,10 @@ impl Store {
                 self.record(tx,json!({"plugin":true,"priorities":if priorities!=retained{Some(&priorities)}else{None},"retained":retained,"before":plugin_delta(&index,&old),
                     "after":plugin_delta(&old,&index),"linked":inverse}))?;
             }
-            Ok(json!({"enabled":after["enabled"],"revision":project::digest_json(&index),"bindings":after["bindings"],"affected":affected}))
+            Ok(json!({"enabled":after["enabled"],"revision":project::digest_json(&index),
+                "revision_scope":"plugins",
+                "next":"Use this data.revision for the next plugin catalog change, including remove. If state may have changed, refresh project list data.plugins.revision.",
+                "bindings":after["bindings"],"affected":affected}))
         })?;
         if before != after && old == index {
             self.wake_plugins()?;

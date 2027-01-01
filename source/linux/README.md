@@ -19,7 +19,7 @@ rustup toolchain install "$rust" --profile minimal --component rustfmt
 bash build.sh
 ```
 
-从仓库根目录执行。Python 3.12+，需 C++20 和 util-linux。缺少 IBus 开发包时跳过该前端。
+从仓库根目录执行。Python 3.12+，需 C++20 和 util-linux。局部开发构建可跳过 IBus。完整发布包缺少任一前端时停止。
 
 | 命令 | 输出 |
 | --- | --- |

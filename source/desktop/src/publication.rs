@@ -484,7 +484,9 @@ impl Store {
                 }
             }
             #[cfg(windows)]
-            let retained = self.active_root();
+            let location = std::env::var_os("INKFLOW_RETAINED_ROOT").filter(|_| std::env::args_os().nth(1).as_deref()==Some(std::ffi::OsStr::new("--preflight"))).map(std::path::PathBuf::from);
+            #[cfg(windows)]
+            let retained = location.as_deref().unwrap_or(self.active_root());
             #[cfg(not(windows))]
             let retained = &self.base;
             ensure!(voice.is_empty() || inkflow_project_data::voice::ready(retained, true),
@@ -534,7 +536,7 @@ impl Store {
                     .with_context(|| format!("missing_layout_or_table {}", item["id"]))?;
                 ensure!(
                     item.get("lexicon").is_none_or(|v| item.get("phonetic").map_or(v == d.digest(),|m|v==&m["sha256"])),
-                    "lexicon_mismatch"
+                    "project_dependency_conflict {} lexicon expected {} actual {}. Update the scheme or provide its pinned dictionary.", item["id"], item["lexicon"], d.digest()
                 );
             }
         }

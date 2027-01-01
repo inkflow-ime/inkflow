@@ -167,15 +167,29 @@ impl Store {
         }
         Ok(())
     }
-    pub(super) fn validate_scheme(&self, p: &V) -> Result<()> {
-        self.validate_manifest(p)?;
-        if let Some(code) = p["module"].as_str() {
-            inkflow_engine::module::validate_source(&self.active_root().join("resources"), code)
-                .map_err(anyhow::Error::msg)?;
+    pub(super) fn validate_scheme_runtime(&self, p: &V, preview: bool) -> Result<()> {
+        for key in TABLES {
+            if let Some(meta) = p.get(key) {
+                let problem = || {
+                    operations::Issue::new(
+                        "invalid_resource",
+                        format!("scheme.{key}"),
+                        "Verify the installed table, digest, type and entry count with resource verify and lexicon inspect.",
+                    )
+                };
+                let path = resources::locate(&self.home, meta).map_err(|_| problem())?;
+                check_file(File::open(path)?, meta).with_context(problem)?;
+            }
         }
-        for meta in TABLES.iter().filter_map(|key| p.get(*key)) {
-            let path = resources::locate(&self.home, meta).map_err(anyhow::Error::msg)?;
-            check_file(File::open(path)?, meta)?;
+        if !preview && let Some(code) = p["module"].as_str() {
+            inkflow_engine::module::validate_source(&self.active_root().join("resources"), code)
+                .map_err(|_| {
+                    operations::Issue::new(
+                        "invalid_script",
+                        "scheme.module",
+                        "Check the module exports and initialization against project sdk.",
+                    )
+                })?;
         }
         Ok(())
     }

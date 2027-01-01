@@ -92,7 +92,7 @@ impl Store {
         })
     }
     pub fn installed(&self) -> bool {
-        self.root.join("InkFlow-Panel.exe").is_file()
+        crate::updates::installed(&self.root) && self.root.join("InkFlow-Panel.exe").is_file()
             && self.root.join("InkFlow-Host.exe").is_file()
     }
     pub fn active_root(&self) -> &Path {
@@ -129,19 +129,21 @@ impl Store {
             if Instant::now() >= deadline {
                 let _ = child.kill();
                 let _ = child.wait();
-                bail!("Rune 校验超时");
+                bail!(operations::Issue::new(
+                    "panel_timeout",
+                    "ui",
+                    "Reduce rendering work and retry within 10 seconds."
+                ));
             }
             std::thread::sleep(Duration::from_millis(20));
         }
         let output = child.wait_with_output()?;
         ensure!(
             output.status.success(),
-            locale::message(
-                "Rune 校验失败 {}",
-                &[&String::from_utf8_lossy(&output.stderr)
-                    .chars()
-                    .take(380)
-                    .collect::<String>()]
+            operations::Issue::new(
+                "panel_rejected",
+                "ui",
+                "Check the UI entry, imports, render function and assets with project check and project preview."
             )
         );
         Ok(fs::read(frame)?)

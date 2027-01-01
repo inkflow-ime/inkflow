@@ -67,7 +67,7 @@ pub fn status(root: &Path, full: bool) -> &'static str {
             "absent"
         };
     };
-    if v["platform"] != PLATFORM || v["version"] != env!("CARGO_PKG_VERSION") {
+    if v["platform"] != PLATFORM || v["arch"] != std::env::consts::ARCH || v["api"] != 1 || v["version"].as_str().is_none_or(str::is_empty) {
         return "incompatible";
     }
     for name in names() {

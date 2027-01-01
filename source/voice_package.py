@@ -8,7 +8,7 @@ import zipfile
 
 root = Path(__file__).resolve().parents[1]
 platform, binaries = sys.argv[1:]
-version = tomllib.loads((root / "source/Cargo.toml").read_text("utf8"))["workspace"]["package"]["version"]
+version = tomllib.loads((root / "source/voice/Cargo.toml").read_text("utf8"))["package"]["version"]
 build = root / "build" / platform
 win = platform == "windows"
 workers = "workers" if win else "lib/workers"
@@ -27,7 +27,7 @@ for folder, names in [("voice", ["encoder.int8.onnx", "decoder.onnx", "joiner.in
         path = f"resources/{folder}/{name}"
         files[path] = build / path
 files["resources/licenses/voice/sherpa-deps.txt"] = root / "licenses/sherpa-deps.txt"
-manifest = dict(version=version, platform=platform, files={})
+manifest = dict(version=version, api=1, arch="x86_64", platform=platform, files={})
 tmp = output.with_suffix(".tmp")
 with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as archive:
     for name, src in sorted(files.items()):

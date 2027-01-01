@@ -195,7 +195,9 @@ impl Store {
                 .context("event_failed")?;
             let audition = a.audition && response.get("play").is_some();
             if audition {
-                self.plugin_request(&json!({"cue":response["play"],"resources":p["resources"],"home":sandbox.home}))?;
+                self.plugin_request(
+                    &json!({"cue":response["play"],"resources":p["resources"],"home":sandbox.home}),
+                )?;
             }
             return Ok(
                 json!({"digest":digest_json(p),"dispatched":true,"effects_applied":audition,"audio_dispatched":audition,"proposals":response.as_object().unwrap().keys().collect::<Vec<_>>()}),
@@ -208,7 +210,17 @@ impl Store {
                 package.stage(&home)?;
                 package.manifest
             }
-            (None, None, Some(source)) => source,
+            (None, None, Some(source)) => {
+                ensure!(
+                    source.is_object(),
+                    operations::Issue::new(
+                        "invalid_scheme",
+                        "scheme",
+                        "Supply an inline source object. Use id for an installed scheme."
+                    )
+                );
+                source
+            }
             _ => bail!("select_one_scheme"),
         };
         self.validate_manifest(&source)?;
@@ -341,15 +353,22 @@ impl Store {
             _ => bail!("select_text_or_events"),
         };
         ensure!((1..=256).contains(&events.len()), "invalid_events");
-        for e in &mut events {
+        for (i, e) in events.iter_mut().enumerate() {
+            let invalid = || {
+                operations::Issue::new(
+                    "invalid_event",
+                    format!("events[{i}]"),
+                    "Use one printable character or one of key, position, select (0–31) or chord with valid modifiers.",
+                )
+            };
             if let Some(s) = e.as_str() {
                 ensure!(
                     s.chars().count() == 1 && !s.chars().any(char::is_control),
-                    "invalid_character"
+                    invalid()
                 );
                 continue;
             }
-            let obj = e.as_object().context("invalid_event")?;
+            let obj = e.as_object().with_context(invalid)?;
             ensure!(
                 obj.keys().all(|k| matches!(
                     k.as_str(),
@@ -382,7 +401,7 @@ impl Store {
                     && obj
                         .get("delivery")
                         .is_none_or(|v| v == "failed" || v == "success"),
-                "invalid_event"
+                invalid()
             );
             if let Some(chord) = e.get("chord") {
                 ensure!(

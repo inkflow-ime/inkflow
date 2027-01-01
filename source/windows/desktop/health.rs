@@ -81,7 +81,7 @@ pub fn command(cmd: &str) -> Result<V> {
     let p = store.prefs()?;
     let host = online(pipe::PIPE_VERSION);
     let panel = online(pipe::PANEL_VERSION);
-    let subscriptions = plugin_source::read(&store.home).map(|book| {
+    let subscriptions = plugin_source::directory(&store.home, store.plugin_index()?).map(|book| {
         if book["items"].as_object().is_some_and(|items| items.values().any(|p|p.get("$error").is_some())) { "degraded" }
         else if plugin_source::has_subscribers(&book) { "subscribed" }
         else if book["items"].as_object().is_some_and(|items| items.values().any(plugin_source::observes)) {

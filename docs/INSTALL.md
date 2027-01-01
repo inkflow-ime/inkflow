@@ -1,12 +1,23 @@
-# 安装与卸载
+# 安装、更新与卸载
 
 从[发布页](https://github.com/inkflow-ime/inkflow/releases)选择对应平台的安装包。GitHub 的 Source code 需要[自行构建](../source/README.md)。Linux 安装命令在完整解压的目录内以普通用户执行。先保存工作，Fcitx5 安装器会重启输入框架。
 
 新装默认使用全拼和工坊主题，不预装功能插件或语音运行库。需要时由 Agent [单独安装](AI.md#独立作品)。设置和扩展由外部 Agent 通过 [CLI](AI.md) 管理。
 
-升级前先导出旧作品。旧版依赖宿主内嵌音效的项目需要另行取得含样本的版本。缺少匹配资源时请保留原安装。
+## 两种安装入口
 
-当前源码使用方案 API 2 和 INKLEX03。核心、CLI 和随包词典要一起更新。有旧个人方案时，安装预检会阻止升级。先在原版本导出并备份方案源码、原始词表和授权材料，按[方案 SDK](../sdk/scheme/README.md)重建。确认能恢复后再用原版本解除绑定和移除旧方案。不要直接覆盖词典或删除用户目录。
+- 直接下载 `InkFlow-<版本>-Ubuntu26.04-x86_64.tar.gz` 或 `InkFlow-<版本>-Windows11-x64-Setup.exe`。核对同一发布页的 `SHA256SUMS`，确认来源和 Windows 签名状态。未签名 beta 仅用于预览。
+- npm 发布后，有 Node.js 22.14+ 的机器也可用下列命令。启动器下载同一份 GitHub 文件，校验签名清单、长度和摘要后启动系统安装器。日常输入和本机 CLI 无需 Node。
+
+```sh
+npx --yes @inkflow-ime/cli@beta install
+npx --yes @inkflow-ime/cli@beta runtime status
+npx --yes @inkflow-ime/cli@beta update --check
+npx --yes @inkflow-ime/cli@beta update
+npx --yes @inkflow-ime/cli@beta uninstall
+```
+
+IBus 初装在 `install` 后加 `--ibus`。npm 的 `--yes` 仅同意运行启动器。稳定版发布后用 `@latest`。指定 `@完整版本` 时只与该版本比较。`install` 和 `update` 支持 `--file 本地完整包路径`，文件必须与该版本匹配。清除 npm 缓存不会卸载输入法。
 
 ## Fcitx5
 
@@ -33,18 +44,27 @@ bash install.sh --ibus
 
 ## Windows
 
-Windows 11 x64 需安装中文（简体，中国）语言。管理员运行 `InkFlow-Windows11-x64-Setup.exe`，普通用户从开始菜单启动 InkFlow，按 Win + 空格切换。ZIP 版、托盘和卸载见 [Windows 指南](../source/windows/README.md#安装与启动)。
+Windows 11 x64 先添加中文（简体，中国）语言。以普通用户启动 Setup，在系统提示时授权。安装到 `%ProgramFiles%\InkFlow`，从开始菜单启动，按 Win + 空格选择 [InkFlow](../source/windows/README.md#安装与启动)。若取消或提示应用占用，关闭相关应用后重试。
 
 ## 更新
 
-更新前用原版[导出配置和个人作品](GUIDE.md#备份)，另行备份完整用户档案。使用完整安装包更新，保持输入核心、词典和 CLI 版本一致。已有插件目录会保留原开关。
+重新运行完整安装包即可更新或修复，保持原输入框架，拒绝降级。先[备份](GUIDE.md#备份)个人档案。陌生安装和不兼容的档案需要手动处理。锁定词典的方案需先更新方案或提供匹配资源。安装被中断时，保留备份并重跑完整安装器。
+
+本机 CLI 在 Linux 的 `${XDG_DATA_HOME:-$HOME/.local/share}/inkflow/inkflow` 或 Windows 的 `%ProgramFiles%\InkFlow\InkFlow-CLI.exe`。`updates status` 查看策略、调度状态和候选版本。`updates check` 检查本机所在渠道，`updates install` 预览后由用户确认。写操作遵循 [CLI 提交规则](AI.md#程序更新)。
+
+| 策略 | 后台行为 |
+| --- | --- |
+| `off` | 关闭定时检查 |
+| `notify` | 只提醒 |
+| `download`（默认） | 自动下载，确认后安装 |
+| `auto` | 安全空闲时尝试安装。输入框架或应用占用时延期。Windows 需要签名版本和单独授权 |
+
+每日由 systemd 用户定时器或 Windows 任务计划程序唤起短任务。`scheduled=false` 时请检查调度器和权限，重新应用策略，或手动更新。忽略提醒和重启不会批准安装。
 
 | 平台 | 需备份的用户档案 |
 | --- | --- |
 | Linux | `${XDG_DATA_HOME:-$HOME/.local/share}` 下的 `inkflow-studio`（配置、作品、凭据）和 `inkflow-user`（学习数据）。另存旧安装目录里自行修改的主题和服务配置 |
 | Windows | `%LOCALAPPDATA%\InkFlow` 下的 `studio` 和 `user` |
-
-当前配置备份格式为 `inkflow-settings-11`。快捷键只保存显式覆盖。旧 bindings.json 无法区分默认值和显式选择，升级预检会拒绝该档案。用原版本导出并保留原档案，在新档案中通过 config apply 重新声明需要的快捷键。旧版 `english` 改为 `passthrough`，模式值改为 `process` 和 `passthrough`。缺少安装身份的旧方案目录也不兼容。旧数据不自动迁移。预检失败时保留原档案，勿单独修改 `runtime.conf`。
 
 ### Linux 全新安装
 
@@ -53,4 +73,5 @@ Windows 11 x64 需安装中文（简体，中国）语言。管理员运行 `Ink
 ## 卸载
 
 - Linux 先切换到其他输入法。IBus 用户还需移除输入源。执行解压目录的 `bash uninstall.sh`，然后注销再登录。原目录已删除时执行 `bash "${XDG_DATA_HOME:-$HOME/.local/share}/inkflow/uninstall.sh"`。
-- Windows 先关闭使用输入法的应用并退出托盘，安装程序版从系统设置卸载，ZIP 版用管理员 PowerShell 执行 `./Uninstall.ps1`。
+- Windows 先关闭使用输入法的应用并退出托盘，从“设置 → 应用 → 已安装的应用”卸载。
+- 若安装过语音组件，先停用依赖它的作品并通过 CLI 移除组件。保留个人档案，重装前可单独备份。

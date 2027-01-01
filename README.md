@@ -16,7 +16,9 @@ InkFlow 是一款可编程的中文输入法，支持离线全拼、五种双拼
 | [IBus 预览](docs/INSTALL.md#ibus) | 系统候选窗，键盘选词 |
 | [Windows 11 x64 开发预览](docs/INSTALL.md#windows) | 默认未签名，尚未完成实机验收 |
 
-[下载发布包](https://github.com/inkflow-ime/inkflow/releases) · [日常使用](docs/GUIDE.md) · [个性化](docs/CUSTOMIZATION.md) · [Agent CLI](docs/AI.md) · [排查问题](docs/TROUBLESHOOTING.md)
+[下载发布包](https://github.com/inkflow-ime/inkflow/releases) · [日常使用](docs/GUIDE.md) · [个性化](docs/CUSTOMIZATION.md) · [Agent Skill](skills/inkflow/SKILL.md) · [Agent CLI](docs/AI.md) · [排查问题](docs/TROUBLESHOOTING.md)
+
+[安装、更新与卸载](docs/INSTALL.md) · npm 发布后可用 `npx --yes @inkflow-ime/cli@beta install`。安装后独立运行，默认自动下载更新，确认后安装。
 
 ## 自定义输入
 

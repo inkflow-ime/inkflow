@@ -12,7 +12,7 @@ impl Store {
     pub fn frontend(&self) -> Frontend {
         if cfg!(windows) {
             Frontend::Tsf
-        } else if self.base.join("ibus/inkflow.xml").is_file() {
+        } else if crate::updates::ibus(&self.base) {
             Frontend::IBus
         } else {
             Frontend::Fcitx

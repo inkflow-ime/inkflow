@@ -16,4 +16,35 @@ if [ ! -f SHA256SUMS ]; then
 fi
 sha256sum --check --quiet SHA256SUMS || error "安装包文件校验失败，请重新解压完整安装包。" \
     "安裝包驗證失敗，請重新解壓縮完整安裝包。" "Checksum mismatch. Extract the entire package again."
-exec /usr/bin/python3 -B ./scripts/manage.py install "$@"
+if [ "$(id -u)" = 0 ]; then echo 'Run the installer as your desktop user.' >&2; exit 2; fi
+# Package installation is a distinct, explicitly authorized foreground operation.
+case " $* " in
+    *" --auto "*) ;;
+    *)
+        missing=
+        for pkg in python3 python3-gi libxkbcommon0 libasound2t64 bubblewrap util-linux; do
+            if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'install ok installed'; then
+                missing="$missing $pkg"
+            fi
+        done
+        case " $* " in
+            *" --ibus "*) command -v ibus-daemon >/dev/null || missing="$missing ibus ibus-gtk4" ;;
+            *) if [ ! -e "${XDG_DATA_HOME:-$HOME/.local/share}/inkflow/ibus/inkflow.xml" ]; then
+                   command -v fcitx5-remote >/dev/null || missing="$missing fcitx5 fcitx5-config-qt fcitx5-frontend-gtk4"
+               fi ;;
+        esac
+        if [ -n "$missing" ]; then
+            echo "Missing dependencies. Run sudo apt-get install$missing" >&2
+            if [ ! -t 0 ]; then exit 2; fi
+            printf 'Install these packages now? [y/N] ' >&2
+            read -r consent
+            [ "$consent" = y ] || exit 2
+            # shellcheck disable=SC2086
+            sudo /usr/bin/apt-get install $missing
+        fi ;;
+esac
+if ! /usr/bin/python3 -I -c 'import gi,tomllib' 2>/dev/null; then
+    echo 'Install python3 and python3-gi, then repeat the installation.' >&2
+    exit 2
+fi
+exec /usr/bin/python3 -I -B ./scripts/manage.py install "$@"

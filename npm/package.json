@@ -1,0 +1,11 @@
+{
+  "name": "@inkflow-ime/cli",
+  "description": "Install InkFlow and forward CLI commands to the local input method",
+  "private": true,
+  "license": "MPL-2.0",
+  "repository": {"type":"git","url":"git+https://github.com/inkflow-ime/inkflow.git","directory":"npm"},
+  "type": "module",
+  "engines": {"node":">=22.14.0"},
+  "bin": {"inkflow-ime":"bin/inkflow.js"},
+  "files": ["bin", "release.json", "release.json.sig", "release.pub", "LICENSE"]
+}

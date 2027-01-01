@@ -78,7 +78,7 @@ export default theme(s => {
 2. 调用 `project read({"kind":"ui"})` 获取当前主题。默认返回可直接传回的资源对象 `{"sha256":"…","size":12345}`，无需重复上传。需要导出时指定 `include_assets:true` 获取完整 Base64。
 3. 用 `resource import` 提交 path、sha256 和 size，核对文件与引用。
 4. 在 `manifest.assets` 列入 `"myfont.ttf"`，在 `ui.assets` 中加入 `"myfont.ttf": {"sha256":"…","size":12345}`，对应样式设 `"fontFamily":"asset:myfont.ttf"`。资源引用只在同一台机器上有效。直接传标准 Base64 也可以。字体集合默认选注册的第一个字体族，其他字体族可写内部名称。字体不安装到系统。
-5. 用 `project preview` 传 kind=ui 和 path 显式渲染。`project apply` 传完整 ui，核对预览后附 mode=commit 和 preview_id 提交。
+5. 用 `project preview` 渲染本地源码 `{"kind":"ui","path":"./mytheme"}` 或已安装主题 `{"kind":"ui","id":"workshop"}`。两者选一。`path` 只接受输入目录或主题包。要保存图片，解码响应的 `data.png_base64` 并写入 PNG 文件。`project apply` 传完整 ui，核对预览后附 mode=commit 和 preview_id 提交。
 
 ## 发布与管理
 
