@@ -5,7 +5,7 @@
 先取 `config describe` 的相关字段、允许值和前端能力，用 `config read` 读取目标 group。只提交差异。例如将每页候选数改为 7，`config apply` 预览用 `{"settings":{"count":7}}`，确认后在同一请求加入 mode 和 preview_id 提交，最后读回 settings。已经满足时不要重复写入。
 
 - 快捷键先查 routing、shortcut_defaults 和 shortcuts 的显式覆盖。用 `config resolve` 传 `{"application":"editor","chord":"Tab","composing":true,"candidates":true}`，看 data.routing 的 action、source、choices。切换场景核对优先级。binding_conflict 时检查双方生效范围。null 恢复声明，空串禁用动作。
-- 应用规则用 `config resolve` 确认有效值。用 `project bind` 改某应用方案或主题时取方案目录版本，先查原绑定，保留另一字段。两者都省略会清除绑定。插件绑定单独提交。
+- 用 `diagnostics application` 查询实际应用标识。可传 `{"delay_ms":5000}` 留出切换窗口的时间，只查询一次。若 application 为 null，检查 source，不要用代理名猜测绑定。用 `config resolve` 确认有效值。用 `project bind` 改某应用方案或主题时取方案目录版本，先查原绑定，保留另一字段。两者都省略会清除绑定。插件绑定单独提交。
 - 快捷短语按编码改，独立词库按名称整体替换。导入文件用 `config dictionary` 的 new、append 或 replace。范围用 `config scope-test` 合成试打。若配置预览返回范围 revision，将它与 preview_id 一起带回提交。
 - `config import` 替换整个配置备份的六组数据。不要用它修改单项。清空学习或插件状态的 `config clear` 不可撤销。只在用户要求时操作指定对象。
 

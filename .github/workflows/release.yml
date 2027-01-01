@@ -89,7 +89,7 @@ jobs:
     steps:
       - run: |
           apt-get update
-          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 ca-certificates git curl rustup build-essential binutils pkg-config libasound2-dev libxkbcommon-dev libfcitx5core-dev fcitx5-modules-dev libibus-1.0-dev util-linux
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3 ca-certificates git curl rustup build-essential binutils pkg-config libasound2-dev libxkbcommon-dev libxcb1-dev libfcitx5core-dev fcitx5-modules-dev libibus-1.0-dev util-linux
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
       - run: |
@@ -196,7 +196,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with: {node-version: '24', package-manager-cache: false}
       - run: npm install --global npm@11.19.1 --ignore-scripts
-      - run: python3 -B source/distribution.py github
+      - name: Publish and verify GitHub Release, then update README downloads on main
+        run: python3 -B source/distribution.py github
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
           RELEASE_SHA: ${{ needs.prepare.outputs.sha }}

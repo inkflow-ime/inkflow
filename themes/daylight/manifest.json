@@ -1,5 +1,6 @@
 {
   "api": 5, "entry": "index.tsx", "name": "白昼",
   "height": 46, "fontSize": 18, "weight": 600, "layout": "row",
+  "rowCost": {"fixed": 38, "item": 24, "gap": 0, "pager": 49},
   "maxChars": 14, "maxTextWidth": 190, "longLead": true, "fps": 0
 }

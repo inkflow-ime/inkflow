@@ -2208,6 +2208,15 @@ impl<H: Host> Session<H> {
                     active.stamp = self.route.stamp();
                 }
                 self.active = Some(active);
+            } else if let Some(active) = &mut self.active
+                && active.opt.learning
+                && active.editor.preferences_enabled
+            {
+                // A cancelled composition can retain an editor opened while
+                // the asynchronous preference store was still loading.
+                active.editor.preferences = self.rt.preferences(
+                    &active.opt.domain(), active.editor.create_words,
+                )?;
             }
             if let Some(active) = &mut self.active {
                 active.before_cursor = std::mem::take(&mut self.pending_context);

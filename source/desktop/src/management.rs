@@ -473,6 +473,7 @@ impl Operations {
             "project_sdk"
                 | "runtime_status"
                 | "config_describe"
+                | "diagnostics_application"
                 | "diagnostics_read"
                 | "project_check"
                 | "lexicon_compile"

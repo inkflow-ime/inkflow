@@ -2,6 +2,7 @@ fn main() {
     for path in [
         "src/routing.cpp",
         "../engine/routing.h",
+        "../core/application.h",
         "../bindings/generated/actions.h",
     ] {
         println!("cargo:rerun-if-changed={path}");

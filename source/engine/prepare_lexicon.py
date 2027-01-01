@@ -140,7 +140,7 @@ def layouts(src, inventory):
         if abbreviated:
             spelling[sid] = [
                 dict(code=code, kind="abbreviation", readings=sorted(values),
-                     cost=14 if code in table else 9)
+                     cost=6 if code in table else 4)
                 for code, values in sorted(abbreviated.items())
             ]
     return dict(version=1, layouts=result, abbreviations=spelling)
@@ -195,7 +195,12 @@ def prepare(src, tmp, out, traditional):
     metadata = {name: report["resource"] for name, report in zip(requests, reports, strict=True)}
     layout = json.dumps(layouts(src, inventory), ensure_ascii=False, sort_keys=True).encode()
     (out / "layouts.json").write_bytes(layout)
-    manifest = dict(resources=metadata, layouts=hashlib.sha256(layout).hexdigest())
+    pairs = (HERE / "context.bin").read_bytes()
+    if hashlib.sha256(pairs).hexdigest() != BUILD["lexicon"]["context"]:
+        raise ValueError("context integrity")
+    (out / "context.bin").write_bytes(pairs)
+    manifest = dict(resources=metadata, layouts=hashlib.sha256(layout).hexdigest(),
+                    context=BUILD["lexicon"]["context"])
     (out / "manifest.json").write_bytes(json.dumps(manifest, sort_keys=True, indent=2).encode())
     (out / "sources.json").write_bytes(json.dumps(dict(zip(requests, reports)), indent=2).encode())
     for file in out.iterdir():
@@ -242,6 +247,9 @@ if __name__ == "__main__":
         data = (folder / "layouts.json").read_bytes()
         if json.loads(data)["version"] != 1 or hashlib.sha256(data).hexdigest() != manifest["layouts"]:
             raise ValueError("layout integrity")
+        if (manifest["context"] != BUILD["lexicon"]["context"]
+                or hashlib.sha256((folder / "context.bin").read_bytes()).hexdigest() != manifest["context"]):
+            raise ValueError("context integrity")
         for key in ("phonetic", "radical", "terms", "traditional", "english", "emoji"):
             entry = manifest["resources"][key]
             with (folder / (key + ".lex")).open("rb") as f:

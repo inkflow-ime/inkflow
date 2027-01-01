@@ -22,7 +22,7 @@
         ]
       },
       "search": "sentence",
-      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2, "exact_bias": 8, "char_weight": 1},
       "scoring": "frequency",
       "personal": true,
       "sources": [
@@ -45,7 +45,7 @@
       "parser": "tolerant",
       "requires": ["sentence-v1"],
       "search": "sentence",
-      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2, "exact_bias": 8, "char_weight": 1},
       "scoring": "frequency",
       "personal": true,
       "sources": [
@@ -67,7 +67,7 @@
       "parser": "tolerant",
       "requires": ["sentence-v1"],
       "search": "sentence",
-      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2, "exact_bias": 8, "char_weight": 1},
       "scoring": "frequency",
       "personal": true,
       "sources": [
@@ -89,7 +89,7 @@
       "parser": "tolerant",
       "requires": ["sentence-v1"],
       "search": "sentence",
-      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2, "exact_bias": 8, "char_weight": 1},
       "scoring": "frequency",
       "personal": true,
       "sources": [
@@ -111,7 +111,7 @@
       "parser": "tolerant",
       "requires": ["sentence-v1"],
       "search": "sentence",
-      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2, "exact_bias": 8, "char_weight": 1},
       "scoring": "frequency",
       "personal": true,
       "sources": [
@@ -133,7 +133,7 @@
       "parser": "tolerant",
       "requires": ["sentence-v1"],
       "search": "sentence",
-      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2},
+      "sentence": {"beam": 32, "nbest": 24, "recall": 16, "prune_gap": 14, "word_bias": 2, "exact_bias": 8, "char_weight": 1},
       "scoring": "frequency",
       "personal": true,
       "sources": [

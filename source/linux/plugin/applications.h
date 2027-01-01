@@ -21,12 +21,6 @@ class Applications {
     std::chrono::steady_clock::time_point retry{};
     bool loaded = false;
     std::string uiLanguage;
-    static std::string id(const std::string &app) {
-        std::string name = Path(app).filename().string();
-        for (char &c : name)
-            c = std::tolower((unsigned char)c);
-        return validAppId(name) ? name : std::string{};
-    }
     bool enabled(const char *name, bool fallback = true) const {
         auto it = bindings.rules.find(name);
         return it == bindings.rules.end() ? fallback : it->second == "1";
@@ -95,8 +89,7 @@ class Applications {
     bool paired() const { return enabled("paired"); }
     bool paths() const { return enabled("paths"); }
     bool numbers() const { return enabled("numbers"); }
-    Choice choose(const std::string &app, Field field) const {
-        auto name = id(app);
+    Choice choose(const std::string &name, Field field) const {
         if (field == Field::Text && terminal(name)) field = Field::Terminal;
         auto choice = chooseMode(name, field, value("rule." + name), enabled("smart"),
                                      enabled("remember"), enabled("passthrough", false), memory);

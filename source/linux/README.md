@@ -9,7 +9,7 @@ Linux 发布包根目录包含[许可声明](../../NOTICE.md)和对应源码。
 GitHub 的 **Download ZIP** 只提供源码。首次构建会联网下载 OpenCC、雾凇拼音词库、Rune 和编译依赖。
 
 ```bash
-sudo apt install git curl build-essential binutils pkg-config libasound2-dev libxkbcommon-dev libfcitx5core-dev fcitx5-modules-dev libibus-1.0-dev
+sudo apt install git curl build-essential binutils pkg-config libasound2-dev libxkbcommon-dev libxcb1-dev libfcitx5core-dev fcitx5-modules-dev libibus-1.0-dev
 command -v rustup >/dev/null || sudo apt install rustup
 
 git clone https://github.com/inkflow-ime/inkflow.git

@@ -94,13 +94,31 @@ impl Page {
         }
     }
 }
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RowCost {
+    fixed: u16,
+    item: u16,
+    gap: u16,
+    pager: u16,
+}
+
+impl RowCost {
+    fn overhead(self, count: usize, paged: bool) -> f32 {
+        (self.fixed as usize
+            + count * self.item as usize
+            + count.saturating_sub(1) * self.gap as usize
+            + if paged { self.pager as usize } else { 0 }) as f32
+    }
+}
+
 #[derive(Clone)]
 pub struct Config {
     pub width: usize,
     pub height: usize,
     pub fonts: crate::typography::Typography,
     pub limit: usize,
-    pub row: bool,
+    pub row: Option<RowCost>,
     pub max_text_width: f32,
     pub long_lead: Option<bool>,
     pub center: bool,
@@ -448,6 +466,7 @@ pub struct Panel {
     shaders_pending: bool,
     cached: Vec<String>,
     notes: Vec<String>,
+    paged: bool,
 }
 struct View {
     script: Script,
@@ -635,6 +654,7 @@ impl Panel {
             shaders_pending: false,
             cached: vec![],
             notes: vec![],
+            paged: false,
             commit_frames: vec![],
         })
     }
@@ -649,7 +669,10 @@ impl Panel {
             return Err("E_PAGE".into());
         }
         self.rt.set_transparent(true);
-        let labels_changed = p.words != self.cached || p.annotations != self.notes;
+        let paged = p.page > 1 || p.details["hasNext"].as_bool().unwrap_or(false);
+        let labels_changed = p.words != self.cached
+            || p.annotations != self.notes
+            || (self.cfg.row.is_some() && paged != self.paged);
         let input = rune_text::lend(&mut self.rt.text, || {
             let mut stage = self.stage.borrow_mut();
             if labels_changed {
@@ -672,26 +695,6 @@ impl Panel {
                         }
                     })
                     .collect();
-                if self.cfg.row {
-                    let mut remaining = self.cfg.width as f32
-                        - 100.
-                        - labels.iter().map(|l| 44. + l.num_w).sum::<f32>();
-                    let mut reserved = labels.iter().map(|l| l.w.min(58.)).sum::<f32>();
-                    for (i, label) in labels.iter_mut().enumerate() {
-                        reserved -= label.w.min(58.);
-                        let available = (remaining - reserved).max(58.);
-                        if label.w > available {
-                            let mut measure = if i == 0 {
-                                lead.clone()
-                            } else {
-                                self.cfg.clone()
-                            };
-                            measure.max_text_width = available;
-                            *label = measure.label(&p.words[i], i);
-                        }
-                        remaining -= label.w;
-                    }
-                }
                 for (label, note) in labels.iter_mut().zip(&p.annotations) {
                     if note.is_empty() {
                         continue;
@@ -700,6 +703,36 @@ impl Panel {
                     let (w, h) = rune_text::measure(note, &[], self.cfg.fonts.comment, None);
                     label.note_size = (w.ceil(), h.ceil());
                 }
+                if let Some(row) = self.cfg.row {
+                    let mut remaining = self.cfg.width as f32 - row.overhead(labels.len(), paged);
+                    for label in &labels {
+                        remaining -= label.width(self.cfg.fonts.show_comment) - label.w;
+                    }
+                    // Reserve a readable prefix for later labels, sharing tight rows evenly.
+                    let reserve = (remaining / labels.len().max(1) as f32)
+                        .floor()
+                        .clamp(0., 58.);
+                    let mut reserved = labels.iter().map(|l| l.w.min(reserve)).sum::<f32>();
+                    for (i, label) in labels.iter_mut().enumerate() {
+                        reserved -= label.w.min(reserve);
+                        let available = remaining - reserved;
+                        if label.w > available {
+                            let mut measure = if i == 0 {
+                                lead.clone()
+                            } else {
+                                self.cfg.clone()
+                            };
+                            measure.max_text_width = available;
+                            let fitted = measure.label(&p.words[i], i);
+                            label.text = fitted.text;
+                            label.w = fitted.w;
+                            label.h = fitted.h;
+                            label.baseline = fitted.baseline;
+                        }
+                        remaining -= label.w;
+                    }
+                }
+                self.paged = paged;
                 self.notes = p.annotations.clone();
                 stage.labels = labels;
                 self.cached = p.words.clone();

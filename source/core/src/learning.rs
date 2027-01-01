@@ -165,15 +165,19 @@ fn save(dir: &Path, data: &BTreeMap<String, Arc<Counts>>) -> io::Result<()> {
 
 pub(crate) fn update(map: &mut Counts, rows: Vec<(String, String, i32)>) -> bool {
     let mut valid = true;
-    for (code, text, n) in rows {
+    // One delivered composition may contain different words with the same reading.
+    // Neither they nor a reselected word should compete with their own batch.
+    let touched: std::collections::HashSet<_> = rows
+        .iter()
+        .map(|(k, w, _)| (k.as_str(), w.as_str()))
+        .collect();
+    let mut learned = std::collections::BTreeSet::new();
+    for (code, text, n) in &rows {
         if code.is_empty() || code.len() > 64 || text.is_empty() || text.len() > 160 {
             continue;
         }
-        let key = (code, text);
-        if map.len() >= 4096 && !map.contains_key(&key) {
-            valid = false;
-            continue;
-        }
+        let key = (code.clone(), text.clone());
+        let n = *n;
         if n == 0 {
             match map.get_mut(&key) {
                 Some(count) if *count > 1 => *count -= 1,
@@ -183,12 +187,44 @@ pub(crate) fn update(map: &mut Counts, rows: Vec<(String, String, i32)>) -> bool
                 _ => {}
             }
         } else {
+            if map.len() >= 4096 && !map.contains_key(&key) {
+                // Keep deletion markers and explicit phrase codes even at capacity.
+                let victim = map
+                    .iter()
+                    .filter(|((k, w), count)| {
+                        **count > 0
+                            && !k.starts_with('\0')
+                            && !touched.contains(&(k.as_str(), w.as_str()))
+                    })
+                    .min_by_key(|(_, count)| **count)
+                    .map(|(key, _)| key.clone());
+                let Some(victim) = victim else {
+                    valid = false;
+                    continue;
+                };
+                map.remove(&victim);
+            }
+            if n > 0 && !code.starts_with('\0') {
+                learned.insert(code);
+            }
             let count = map.entry(key).or_default();
             *count = if n < 0 {
                 -1
             } else {
-                ((*count).max(0) + n).min(255)
+                (*count).max(0).saturating_add(n).min(255)
             };
+        }
+    }
+    // A new choice weakens only its homophones, once per committed reading.
+    // Unrelated typing must not erase a preference.
+    for code in learned {
+        for ((k, w), count) in map
+            .range_mut((code.clone(), String::new())..)
+            .take_while(|((k, _), _)| k == code)
+        {
+            if *count > 1 && !touched.contains(&(k.as_str(), w.as_str())) {
+                *count /= 2;
+            }
         }
     }
     valid

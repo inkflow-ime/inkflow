@@ -14,6 +14,7 @@ config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 profile = config / "fcitx5/profile"
 uuid = "inkflow@local.prototype"
 ext = data / "gnome-shell/extensions" / uuid
+kwin = data / "kwin/scripts/inkflow-focus"
 base = data / "inkflow"
 addon = data / "fcitx5/addon/inkflow.conf"
 im = data / "fcitx5/inputmethod/inkflow.conf"
@@ -270,7 +271,7 @@ def recovery():
         plan = json.loads(info.read_text())
         require(plan["owner"] == ident, "Unknown transaction")
         if plan.get("phase") != "committed":
-            for i, path in enumerate((base, ext, addon, im, environment)):
+            for i, path in enumerate((base, ext, addon, im, environment, kwin)):
                 old = tx / str(i)
                 if not str(i) in plan["managed"]:
                     continue
@@ -357,13 +358,6 @@ def preflight():
         require(
             profile.is_file() and shutil.which("fcitx5-remote"),
             "Start Fcitx5 and add a keyboard with fcitx5-configtool first",
-        )
-        require(
-            re.search(
-                r"\b50\.",
-                subprocess.check_output(["gnome-shell", "--version"], text=True),
-            ),
-            "Requires GNOME Shell 50",
         )
         fcitx = subprocess.check_output(
             ["fcitx5", "--version"], stderr=subprocess.STDOUT, text=True
@@ -516,15 +510,30 @@ def preserve(previous):
 
 
 def register(settings, upgrading):
+    if install and use_gnome:
+        ext.mkdir(parents=True)
+        atomic(ext / ".managed", ident)
+        shutil.copytree(root / "extension", ext, dirs_exist_ok=True)
+    if install and use_kwin:
+        kwin.mkdir(parents=True)
+        atomic(kwin / ".managed", ident)
+        shutil.copytree(root / "source/linux/kwin", kwin, dirs_exist_ok=True)
+        if ibus:
+            script = kwin / "contents/code/main.js"
+            atomic(script, script.read_text().replace("org.fcitx.Fcitx5", "org.inkflow.IBus"))
+    if settings and not (install and upgrading):
+        for key in ("enabled-extensions", "disabled-extensions"):
+            values = [x for x in settings.get_strv(key) if x != uuid]
+            if install and use_gnome and key == "enabled-extensions":
+                values.append(uuid)
+            require(settings.set_strv(key, values), "Cannot change GNOME extensions")
+        Gio.Settings.sync()
     if ibus:
         if install:
             atomic(environment, ibus_environment())
         invalidate_ibus_cache()
         return
     if install:
-        ext.mkdir(parents=True)
-        atomic(ext / ".managed", ident)
-        shutil.copytree(root / "extension", ext, dirs_exist_ok=True)
         atomic(
             addon,
             marker
@@ -559,17 +568,10 @@ Configurable=False
         new = profile_text(old)
         if old != new:
             atomic(profile, new)
-    if settings and not (install and upgrading):
-        for key in ("enabled-extensions", "disabled-extensions"):
-            values = [x for x in settings.get_strv(key) if x != uuid]
-            if install and key == "enabled-extensions":
-                values.append(uuid)
-            require(settings.set_strv(key, values), "Cannot change GNOME extensions")
-        Gio.Settings.sync()
 
 
 def main():
-    global ibus, release, mode
+    global ibus, release, mode, use_gnome, use_kwin
     require(
         os.getuid() != 0
         and data.is_absolute()
@@ -636,14 +638,29 @@ def main():
         if install
         else previous["version"]
     )
-    managed = {0: base, **({4: environment} if ibus else {1: ext, 2: addon, 3: im})}
+    managed = {0: base, **({4: environment} if ibus else {2: addon, 3: im})}
+    desktop = os.getenv("XDG_CURRENT_DESKTOP", "").lower().split(":")
+
+    def owned(folder):
+        marker_file = folder / ".managed"
+        return previous and marker_file.is_file() and marker_file.read_text().strip() == ident
+
+    use_gnome = owned(ext) or bool(
+        install and "gnome" in desktop and shutil.which("gnome-shell")
+        and re.search(r"\b50\.", subprocess.check_output(["gnome-shell", "--version"], text=True))
+    )
+    use_kwin = owned(kwin) or (install and "kde" in desktop)
+    if use_gnome:
+        managed[1] = ext
+    if use_kwin:
+        managed[5] = kwin
     for i, path in managed.items():
         check_owner(path)
         if i and path.exists():
             require(
                 previous
-                and (path / ".managed" if i == 1 else path).read_text().splitlines()[0]
-                == (ident if i == 1 else marker.strip()),
+                and (path / ".managed" if i in (1, 5) else path).read_text().splitlines()[0]
+                == (ident if i in (1, 5) else marker.strip()),
                 f"Unmanaged {path}",
             )
     if ibus:
@@ -716,7 +733,7 @@ def main():
     lease = (studio / "resources.lock").open("a+")
     fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
     settings = None
-    if not ibus and Gio.SettingsSchemaSource.get_default().lookup(
+    if use_gnome and Gio.SettingsSchemaSource.get_default().lookup(
         "org.gnome.shell", True
     ):
         settings = Gio.Settings.new("org.gnome.shell")
@@ -764,7 +781,7 @@ def main():
             if install:
                 os.replace(tx / "new", base)
             preserve(tx / "0")
-            register(settings, previous)
+            register(settings, (tx / "1").exists())
             if install:
                 subprocess.run(
                     [base / "lib/inkflow-cli", "--restore"],

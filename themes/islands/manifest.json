@@ -1,5 +1,6 @@
 {
   "api": 5, "entry": "index.tsx", "name": "浮岛",
   "height": 44, "fontSize": 17, "weight": 550, "layout": "row",
+  "rowCost": {"fixed": 4, "item": 27, "gap": 5, "pager": 65},
   "maxChars": 14, "maxTextWidth": 190, "longLead": true, "fps": 0
 }

@@ -110,6 +110,13 @@ fn pss(pid: &V) -> String {
         .map(|n| format!("{:.1} MiB", n / 1024.))
         .unwrap_or_else(|| "—".into())
 }
+pub fn application(frontend: Frontend) -> Result<(String, String)> {
+    let conn = bus()?;
+    let service = if frontend == Frontend::IBus { "org.inkflow.IBus" } else { "org.fcitx.Fcitx5" };
+    let proxy = Proxy::new(&conn, service, "/org/fcitx/Fcitx5/InkFlow", "org.inkflow.Diagnostics")?;
+    Ok(proxy.call("Application", &())?)
+}
+
 pub fn command(cmd: &str) -> Result<V> {
     let conn = bus()?;
     let proxy = Proxy::new(

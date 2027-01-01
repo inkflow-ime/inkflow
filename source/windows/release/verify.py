@@ -57,6 +57,7 @@ if json.loads(
         for file in (
             "manifest.json",
             "layouts.json",
+            "context.bin",
             "sources.json",
             "phonetic.lex",
             "radical.lex",
@@ -195,6 +196,7 @@ def verify(root, thumbprint=None, installed=None, stage=None):
                 catalog["layouts"] == files["resources/lexicon/layouts.json"],
                 "Layout digest mismatch",
             )
+            check(catalog["context"] == files["resources/lexicon/context.bin"], "Context digest mismatch")
             for key, item in catalog["resources"].items():
                 check(
                     item["format"] == 3

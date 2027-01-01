@@ -22,6 +22,7 @@ const debug=s=>{if(trace)console.log('InkFlowPanel '+s);};
 const input=t=>[...t].map(k=>`<arg type="${k}" direction="in"/>`).join('');
 const xml=`<node><interface name="${iface}">
 <method name="ConfigureWindow">${input('ss')}<arg type="s" direction="out"/></method>
+<method name="RefreshFocus"/>
 <method name="Bind">${input('h')}</method>
 <method name="Present">${input('uuusiiiidbs')}</method>
 <method name="Move">${input('uiiiidbs')}</method>
@@ -39,7 +40,7 @@ export default class InkFlowExtension extends Extension {
         this._alive=true;
         this._serial=0;this._latest=0;this._shown=0;this._pending=0;
         this._moving=null;this._suspended=0;
-        this._owner=null;this._signals=[];this._windowSignals=[];
+        this._ibusOwner=null;this._owner=null;this._signals=[];this._windowSignals=[];
         this._panel=new Surface({reactive:true,visible:false,name:'inkflow-candidates'});
         this._panel.boxes=[];
         this._panel.connect("destroy",()=>{this._panel=null;});
@@ -111,18 +112,50 @@ export default class InkFlowExtension extends Extension {
         this._on(global.display,'grab-op-end',(_,win)=>{
             if(win===this._moving)this._moving=null;
         });
-        this._on(global.display,'notify::focus-window',()=>this._hide());
-        this._on(Main.overview,'showing',()=>this._hide());
-        this._on(Main.sessionMode,'updated',()=>{if(Main.sessionMode.isLocked)this._hide();});
+        this._on(global.display,'notify::focus-window',()=>{
+            this._hide();
+            this._trackFocus();
+        });
+        this._on(global.stage,'notify::key-focus',()=>this._sendFocus());
+        this._on(Main.overview,'showing',()=>{this._hide();this._sendFocus();});
+        this._on(Main.overview,'hidden',()=>this._sendFocus());
+        this._on(Main.sessionMode,'updated',()=>{
+            if(Main.sessionMode.isLocked)this._hide();
+            this._sendFocus();
+        });
         this._on(Main.layoutManager,'monitors-changed',()=>this._hide());
         this._bus=Gio.DBus.session;
         this._requests=new WindowRequests(this._bus);
         const info=Gio.DBusNodeInfo.new_for_xml(xml).interfaces[0];
-        this._key=this._bus.register_object(path,info,(c,s,p,i,m,a,inv)=>this._receive(s,m,a,inv),null,null);
+        // Let GIO release the invocation reference after dispatch to the JS closure.
+        this._key=this._bus.register_object_with_closures2(path,info,
+            (c,s,p,i,m,a,inv)=>this._receive(s,m,a,inv),null,null);
+        this._trackFocus();
         this._watch=Gio.bus_watch_name_on_connection(this._bus,fx,Gio.BusNameWatcherFlags.NONE,
-            (bus,name,owner)=>{this._reset();this._owner=owner;this._send('Available');},
+            (bus,name,owner)=>{this._reset();this._owner=owner;this._send('Available');this._sendFocus();},
             ()=>{this._owner=null;this._reset();});
+        this._ibusWatch=Gio.bus_watch_name_on_connection(this._bus,'org.inkflow.IBus',Gio.BusNameWatcherFlags.NONE,
+            (bus,name,owner)=>{this._ibusOwner=owner;this._sendFocus();},
+            ()=>{this._ibusOwner=null;});
         debug('enabled');
+    }
+    // This observer outlives the candidate surface, including renderer idle time.
+    _trackFocus(){
+        if(this._focusSignal)this._focusWindow.disconnect(this._focusSignal);
+        const win=this._focusWindow=this._alive?global.display.focus_window:null;
+        this._focusSignal=win?win.connect('notify::wm-class',()=>this._sendFocus()):0;
+        if(this._alive)this._sendFocus();
+    }
+    _sendFocus(){
+        if(!this._alive||!(this._owner||this._ibusOwner))return;
+        const win=this._focusWindow;
+        const focused=win&&win===global.display.focus_window&&!global.stage.key_focus&&
+            !Main.sessionMode.isLocked&&!Main.overview.visible;
+        const id=focused?win.get_wm_class()??'':'';
+        const app=/^[a-zA-Z0-9._-]{1,128}$/.test(id)?id.toLowerCase():'';
+        const args=new GLib.Variant('(us)',[focused?win.get_stable_sequence():0,app]);
+        this._send('Focus',args);
+        if(this._ibusOwner)this._send('Focus',args,this._ibusOwner);
     }
     _tr(cn,tw,en){return this._language==='zh-CN'?cn:this._language==='zh-TW'?tw:en;}
     _on(a,s,cb){this._signals.push([a,a.connect(s,cb)]);}
@@ -155,9 +188,9 @@ export default class InkFlowExtension extends Extension {
         if(dy)this._turn(this._shown,dy<0?1:2);
         return Clutter.EVENT_STOP;
     }
-    _send(method,args=null){
-        if(!this._owner)return;
-        this._bus.call(this._owner,'/org/fcitx/Fcitx5/InkFlow',iface,method,args,null,
+    _send(method,args=null,owner=this._owner){
+        if(!owner)return;
+        this._bus.call(owner,'/org/fcitx/Fcitx5/InkFlow',iface,method,args,null,
             Gio.DBusCallFlags.NO_AUTO_START,500,null,(b,res)=>{try{b.call_finish(res);}catch{}});
     }
     _row(x,y){
@@ -323,17 +356,25 @@ export default class InkFlowExtension extends Extension {
         if(this._alive&&m==='ConfigureWindow')return this._requests.configure(sender,args,inv);
         const done=()=>inv.return_value(new GLib.Variant('()',[]));
         const error=e=>{debug(String(e));inv.return_dbus_error(iface+'.Unavailable','Panel unavailable');};
+        if(this._alive&&m==='RefreshFocus'&&sender&&sender===this._ibusOwner){
+            this._sendFocus();done();return;
+        }
         if(!this._alive||!this._owner||sender!==this._owner){error('sender');return;}
         try{
             const a=args.deepUnpack();
+            if(m==='RefreshFocus'){this._sendFocus();done();return;}
             if(m==='Bind'){
                 this._reset();
                 const list=inv.get_message().get_unix_fd_list();
-                guard(list?.get_length()===1&&a[0]===0,'FD count');
-                const fd=list.get(0);
-                try{this._input=Gio.File.new_for_path('/proc/self/fd/'+fd).read(null);}
-                finally{GLib.close(fd);}
-                guard(this._input.can_seek()&&this._input.query_info('standard::size',null).get_size()===slotSize*SLOTS,'pool size');
+                // Take ownership of the received descriptors, including malformed requests.
+                const fds=list?.steal_fds()??[];
+                try{
+                    guard(fds.length===1&&a[0]===0,'FD count');
+                    const file=Gio.File.new_for_path('/proc/self/fd/'+fds[0]).read(null);
+                    this._input=Gio.BufferedInputStream.new_sized(file,4096);
+                    guard(this._input.can_seek()&&file.query_info('standard::size',null).get_size()===slotSize*SLOTS,'pool size');
+                }catch(e){this._reset();throw e;}
+                finally{for(const fd of fds)GLib.close(fd);}
                 this._cancel=new Gio.Cancellable();this._pool={};debug('bind');done();return;
             }
             if(m==='Release'){this._reset();done();return;}
@@ -375,24 +416,36 @@ export default class InkFlowExtension extends Extension {
             // Animation may move a tile between press and release. A changed
             // view invalidates the click; moving within the same row is fine.
             if(seq!==this._shown){this._press=0;this._closeMenu();}
-            this._latest=seq;this._pending=seq;
+            // Reuse one bounded read buffer. Per-frame native GBytes otherwise
+            // keep pixel storage alive until GJS collects their wrappers.
+            const size=bytes+4+extra;
+            // Discard even a cancelled view's data before seeking to the same slot.
+            const available=this._input.get_available();
+            if(available)this._input.skip(available,null);
+            if(size>this._input.get_buffer_size())this._input.set_buffer_size(size);
             this._input.seek(slotSize*slot,GLib.SeekType.SET,null);
-            this._input.read_bytes_async(bytes+4+extra,GLib.PRIORITY_DEFAULT,this._cancel,(stream,res)=>{
+            this._latest=seq;this._pending=seq;
+            this._input.fill_async(size,GLib.PRIORITY_DEFAULT,this._cancel,(stream,res)=>{
                 try{
-                    const data=stream.read_bytes_finish(res);
+                    const count=stream.fill_finish(res);
                     if(pool!==this._pool||epoch!==this._serial||!this._alive){done();return;}
-                    guard(this._usable()&&data.get_size()===bytes+4+extra,'short read');
-                    const marker=GLib.Bytes.new_from_bytes(data,bytes,4).get_data();
+                    guard(this._usable()&&count===size,'short read');
+                    const data=stream.peek_buffer();
+                    const marker=data.subarray(bytes,bytes+4);
                     guard(seq===marker[0]+marker[1]*256+marker[2]*65536+marker[3]*16777216,'generation');
-                    const image=St.ImageContent.new_with_preferred_size(width,H);
+                    // Reuse only the visible image. Hide drops it before any commit animation.
+                    const image=this._panel.get_content()??St.ImageContent.new_with_preferred_size(width,H);
+                    if(image.preferred_width!==width)image.set_preferred_width(width);
+                    if(image.preferred_height!==H)image.set_preferred_height(H);
                     const gpu=global.stage.get_context().get_backend().get_cogl_context();
-                    guard(image.set_bytes(gpu,GLib.Bytes.new_from_bytes(data,0,bytes),Cogl.PixelFormat.RGBA_8888_PRE,width,H,width*4),'upload');
+                    guard(image.set_data(gpu,data.subarray(0,bytes),Cogl.PixelFormat.RGBA_8888_PRE,width,H,width*4),'upload');
                     if(extra){
                         const frames=[];
                         for(let offset=0;offset<extra;offset+=frameBytes){
                             const content=St.ImageContent.new_with_preferred_size(COMMIT_SIDE,COMMIT_SIDE);
-                            const rgba=GLib.Bytes.new_from_bytes(data,bytes+4+offset,frameBytes);
-                            guard(content.set_bytes(gpu,rgba,Cogl.PixelFormat.RGBA_8888_PRE,COMMIT_SIDE,COMMIT_SIDE,COMMIT_SIDE*4),'finish upload');
+                            const start=bytes+4+offset;
+                            const rgba=data.subarray(start,start+frameBytes);
+                            guard(content.set_data(gpu,rgba,Cogl.PixelFormat.RGBA_8888_PRE,COMMIT_SIDE,COMMIT_SIDE,COMMIT_SIDE*4),'finish upload');
                             frames.push(content);
                         }
                         pool.frames=frames;pool.generation=finish[0];
@@ -415,9 +468,12 @@ export default class InkFlowExtension extends Extension {
     }
     disable(){
         this._moving=null;
-        this._alive=false;this._send('Disconnected');this._reset();
+        if(this._ibusOwner)this._send('Focus',new GLib.Variant('(us)',[0,'']),this._ibusOwner);
+        this._alive=false;this._trackFocus();this._send('Disconnected');this._reset();
         this._localeMonitor?.cancel();
         if(this._watch)Gio.bus_unwatch_name(this._watch);
+        if(this._ibusWatch)Gio.bus_unwatch_name(this._ibusWatch);
+        this._ibusOwner=null;
         this._requests?.destroy();
         if(this._key)this._bus.unregister_object(this._key);
         for(const [obj,id] of this._signals)obj.disconnect(id);

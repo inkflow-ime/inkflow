@@ -29,7 +29,7 @@ Ubuntu 任选一种输入框架。除安装系统依赖外，均以普通用户�
 
 ### Fcitx5
 
-Ubuntu 26.04 x86_64，GNOME Shell 50 Wayland。
+Ubuntu 26.04 x86_64。Rune 候选窗需要 GNOME Shell 50 Wayland 和 InkFlow 扩展。其他桌面可使用系统候选窗。
 
 ```sh
 sudo apt install fcitx5 fcitx5-config-qt fcitx5-frontend-gtk4 \
@@ -47,6 +47,12 @@ sudo apt install ibus ibus-gtk4 python3-gi libxkbcommon0 libasound2t64 pulseaudi
 ```
 
 安装后注销再登录，在系统键盘设置的中文输入源中添加 InkFlow。
+
+## Linux 应用识别
+
+安装器根据当前桌面部署焦点识别组件。GNOME Shell 50 下，Fcitx5 和独立 IBus 都使用 InkFlow 扩展，更新后注销再登录。KDE Plasma 6 下，在系统设置的 KWin 脚本中启用 **InkFlow Application Focus**，再切换到目标窗口。重启输入法后切换一次窗口以刷新标识。脚本按窗口激活事件向本机输入法发送窗口序号和窗口类名。X11 下无需额外脚本。
+
+用 [diagnostics application](CUSTOMIZATION.md#确认应用标识) 检查。桌面扩展只补充应用识别，独立 IBus 仍使用系统候选窗。
 
 ### Windows
 

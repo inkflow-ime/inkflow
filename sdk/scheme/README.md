@@ -131,7 +131,7 @@ raw 要求 initial 和算法，跳过原生词图。可附带 table 或 index，
 
 ## 词图与学习
 
-`base:"inline"` 使用自己的 layout 和 readings，分别给出编码到读音的映射及 [空格分隔的读音, 文字, 权重]。公开布局见 `project sdk` 返回的 layouts。`preference` 可指定 scope（scheme 或 application）、threshold（1～255，默认 1）、boost（0～20，默认 3）和 cap（1～255，默认 5）。成功上屏积累的次数达到 threshold 后，偏好加分为 min(次数, cap) × boost。cap 只限制加分，不截断历史。`project share` 用 ids、join 和目录 revision 显式共享或退出，要求编码语义匹配，不合并旧历史。影响规范编码解释的映射（layout、groups、spelling 规则的 code/kind/readings/option、completion、correction、neighbors）纳入共享检查；单纯调整规则 cost 不分裂学习记录。编码语义改变时更新 learning_version。
+`base:"inline"` 使用自己的 layout 和 readings，分别给出编码到读音的映射及 [空格分隔的读音, 文字, 权重]。公开布局见 `project sdk` 返回的 layouts。`preference` 可指定 scope（scheme 或 application）、threshold（1～255，默认 1）、boost（0～20，默认 3）和 cap（1～255，默认 5）。成功上屏积累的偏好值达到 threshold 后，加分为 min(偏好值, cap) × boost。改选同读音词时，未选词的正值减半取整，最低保留 1。同一轮选中的词互不削弱。拼音等音节方案默认开启 span_weighted，按词覆盖的剩余编码字节比例折算加分，多音节词至少保留 60%。设为 false 可始终使用全额加分。`project share` 用 ids、join 和目录 revision 显式共享或退出，要求编码语义匹配，不合并旧历史。影响规范编码解释的映射（layout、groups、spelling 规则的 code/kind/readings/option、completion、correction、neighbors）纳入共享检查；单纯调整规则 cost 不分裂学习记录。编码语义改变时更新 learning_version。
 
 ### 整句搜索与词间评分
 
@@ -149,7 +149,7 @@ raw 要求 initial 和算法，跳过原生词图。可附带 table 或 index，
 ```
 
 - 用 `project check` 检查目录，用 `input simulate` 传 path 和 text 为 `ab `。带表首选甲丙，去掉 bigram、scale 和数据文件后首选甲乙。
-- beam 限制每位置保留路径数（1～64，缺省 24），nbest 限制完整多词结果的不同文本数（1～beam，缺省 min(8,beam)）。单词直达与部分词条独立保留，候选页大小不改变搜索。word_bias 每多一词加一次，范围 -16～16，缺省 0。官方六方案设置 `"sentence":{"beam":32,"nbest":24,"recall":16,"prune_gap":14,"word_bias":2}`。
+- beam 限制每位置保留路径数（1～64，缺省 24），nbest 限制完整多词结果的不同文本数（1～beam，缺省 min(8,beam)）。单词直达与部分词条独立保留，候选页大小不改变搜索。word_bias 每多一词加一次，范围 -16～16，缺省 0。音节方案可设 exact_bias（-16～16，默认等于 word_bias），完整音节或别名匹配的后续词用它替换 word_bias。char_weight（0～4，默认 0）调节词典内常用字搭配表的影响，只看当前组词，纯简拼词不加分。官方六方案设置 `"sentence":{"beam":32,"nbest":24,"recall":16,"prune_gap":14,"word_bias":2,"exact_bias":8,"char_weight":1}`。
 - recall（1～64，缺省 16）控制非首位置同一跨度、同一匹配类型预选的词数，查表和整图另有总预算。分歧读音优先按深度逐层查词。组句从最长可确认终点向前排除无法接续的分支，保留原始词图供脚本选路。
 - prune_gap（0～100，缺省不设置）限制中间位置与最好路径的分差，reserve 保留的不同历史不受此限制。终点按分数最多检查 4 × beam 条路径，合并重复结果后补足候选，编辑身份不同的项分别保留。外部排序要看更多结果时也要调整 rank 的 pool。
 - UTF-8 三列用制表符分开。前词可空表示句首，当前词必填，词面最多 256 字节，增益为有限 f32。拒绝重复键。scale 仅在声明模型时可设，范围 0～4。gain 缺省 signed，句首和词对均按带符号增益乘系数，缺失按 0。稀疏语料可选 pairs，仅取非句首真实相邻词的正增益。已确认末词可延续关系。模型看不到应用光标前文。

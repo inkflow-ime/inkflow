@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -263,6 +264,46 @@ def promotion_check():
         )
 
 
+def download_links(text):
+    start, end = "<!-- downloads:start -->", "<!-- downloads:end -->"
+    require(text.count(start) == text.count(end) == 1, "Expected one README download section")
+    before, _, tail = text.partition(start)
+    block, marker, after = tail.partition(end)
+    root = "https://github.com/inkflow-ime/inkflow/releases"
+    tags = re.findall(re.escape(root) + r"/tag/([^)]+)\)", block)
+    require(marker and len(tags) == 1, "Invalid README release link")
+    old = tags[0]
+
+    def order(tag):
+        return tuple(map(int, parse_tag(tag)[0]["fileVersion"].split(".")))
+
+    if order(old) > order(TAG):
+        return text
+    for suffix, name in ((".exe", EXE), (".tar.gz", LINUX)):
+        pattern = re.escape(f"{root}/download/{old}/") + r"[^/)\s]+" + re.escape(suffix) + r"(?=\))"
+        block, count = re.subn(pattern, f"{root}/download/{TAG}/{name}", block)
+        require(count == 1, f"Expected one README download for {suffix}")
+    block = block.replace(f"[{old}]({root}/tag/{old})", f"[{TAG}]({root}/tag/{TAG})")
+    require(f"[{TAG}]({root}/tag/{TAG})" in block, "Invalid README version label")
+    return before + start + block + end + after
+
+
+def update_readme():
+    # Read main, not the tagged checkout. The blob SHA guards concurrent edits.
+    path = "repos/{owner}/{repo}/contents/README.md"
+    current = json.loads(run("gh", "api", path + "?ref=main"))
+    text = base64.b64decode(current["content"]).decode("utf8")
+    updated = download_links(text)
+    if updated != text:
+        payload = dict(
+            branch="main",
+            sha=current["sha"],
+            message=f"docs: update InkFlow downloads to {TAG}",
+            content=base64.b64encode(updated.encode("utf8")).decode("ascii"),
+        )
+        run("gh", "api", "--method", "PUT", path, "--input", "-", input=json.dumps(payload))
+
+
 def github(out):
     promotion_check()
     result = subprocess.run(
@@ -319,6 +360,7 @@ def github(out):
             )
         else:
             break
+    update_readme()
 
 
 def npm(out):

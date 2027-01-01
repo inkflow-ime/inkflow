@@ -94,3 +94,16 @@ pub fn command(cmd: &str) -> Result<V> {
 pub fn summary() -> Result<V> {
     command("Status")
 }
+
+pub fn application(_: Frontend) -> Result<(String, String)> {
+    unsafe extern "C" {
+        fn inkflow_application(tray: isize, output: *mut u8) -> u32;
+    }
+    let class: Vec<_> = pipe::TRAY_CLASS.encode_utf16().chain([0]).collect();
+    let tray = unsafe { FindWindowW(class.as_ptr(), std::ptr::null()) };
+    ensure!(tray != 0, "tray unavailable");
+    let mut bytes = [0u8; 128];
+    let len = unsafe { inkflow_application(tray, bytes.as_mut_ptr()) } as usize;
+    let app = std::str::from_utf8(&bytes[..len])?;
+    Ok((app.into(), if app.is_empty() { "inactive" } else { "process" }.into()))
+}

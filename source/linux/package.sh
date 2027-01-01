@@ -15,12 +15,13 @@ test -x build/linux/stage/inkflow-ibus || { echo "Release requires libibus-1.0-d
 cp --parents LICENSE NOTICE.md licenses/sherpa-deps.txt README.md CONTRIBUTING.md build.sh source/linux/installer/{install,uninstall}.sh \
     app/shortcuts.conf source/linux/installer/{manage,update}.py \
     app/assets/inkflow.svg docs/*.md docs/assets/*.png \
+    source/linux/kwin/{metadata.json,contents/code/main.js} \
     source/linux/extension/{extension.js,placement.js,windows.js,bounds.js,metadata.json} \
     source/{Cargo.toml,Cargo.lock,README.md,build_paths.py,engine.py,voice_package.py,prepare.py,pins.json,themes.txt} source/windows/README.md source/linux/{README.md,artifacts.sh,cache.sh,kache.toml,build.sh,package.sh} \
     source/plugin-client/{Cargo.toml,client.h,src/*.rs} source/project-data/{Cargo.toml,src/*.rs} source/plugins/{Cargo.toml,project.rs,src/*.rs} source/voice/{Cargo.toml,bpe.vocab,build.rs,src/*.rs,recognizer.c,windows.cpp,README.md} \
     source/sound/{Cargo.toml,src/*.rs} source/desktop/{Cargo.toml,build.rs,src/routing.cpp,src/*.rs,src/registry.json,src/locale.json,src/bin/*.rs} \
-    source/lexicon/{Cargo.toml,src/*.rs} source/engine/{routing.h,probe.cpp,build.rs,prepare_lexicon.py,schemes.json,terms.txt,Cargo.toml,src/*.rs} source/services/{Cargo.toml,src/native.js,src/*.rs} source/core/{input.h,actions.h,Cargo.toml,src/*.rs,src/bin/*.rs} \
-    source/linux/plugin/{Makefile,inkflow.cpp,health.h,lookup.cpp,review.h,shortcuts.h,applications.h,keymap.h} source/linux/ibus/{engine.cpp,keys.h} source/ui/{Cargo.toml,src/*.rs,examples/*.rs} source/rune-fonts/*.rs \
+    source/lexicon/{Cargo.toml,src/*.rs} source/engine/{routing.h,probe.cpp,build.rs,prepare_lexicon.py,distill.py,context.bin,schemes.json,terms.txt,Cargo.toml,src/*.rs} source/services/{Cargo.toml,src/native.js,src/*.rs} source/core/{input.h,actions.h,application.h,Cargo.toml,src/*.rs,src/bin/*.rs} \
+    source/linux/plugin/{Makefile,inkflow.cpp,health.h,lookup.cpp,review.h,shortcuts.h,applications.h,focus.h,keymap.h} source/linux/ibus/{engine.cpp,keys.h} source/ui/{Cargo.toml,src/*.rs,examples/*.rs} source/rune-fonts/*.rs \
     source/bindings/{generate.py,spec/*,generated/*,tools/Cargo.toml,tools/Cargo.lock,tools/src/*.rs} \
     "$dest"
 dest=$(realpath "$dest")

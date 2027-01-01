@@ -1,6 +1,7 @@
 {
   "api": 5, "entry": "index.tsx", "name": "山眠",
   "height": 104, "fontFamily": "Noto Serif CJK SC", "fontSize": 19, "weight": 600,
-  "layout": "row", "maxChars": 12, "maxTextWidth": 178, "longLead": true, "fps": 0,
+  "layout": "row",
+  "rowCost": {"fixed": 86, "item": 27, "gap": 0, "pager": 68}, "maxChars": 12, "maxTextWidth": 178, "longLead": true, "fps": 0,
   "assets": ["mist.png", "ridge.png", "pine.png"]
 }

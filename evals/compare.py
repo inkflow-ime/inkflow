@@ -41,6 +41,12 @@ def sandbox(im, assets, path, delay, reverse, idle, bundle=None):
             # Explicit isolated CLI publication, never the desktop profile.
             version = f"{sys.version_info.major}.{sys.version_info.minor}"
             mount((bundle / "site").resolve(), f"/usr/local/lib/python{version}/dist-packages")
+            # Ubuntu's BLAS and LAPACK links cross /etc/alternatives. Only
+            # expose the two library targets needed by the packaged CPU worker.
+            for lib in ("libblas.so.3", "liblapack.so.3"):
+                link = Path("/usr/lib/x86_64-linux-gnu") / lib
+                if link.exists() and link.is_symlink() and link.readlink().parent == Path("/etc/alternatives"):
+                    mount(link.resolve(), link.readlink())
             for name in ("runtime.conf", "objects"):
                 mount(build / "studio" / name, share / "inkflow-studio" / name)
         for item in ("lib/libinkflow.so", "lib/libinkflow_core.so", "resources/lexicon", "app/shortcuts.conf"):
@@ -105,14 +111,35 @@ def launch(im):
 
 
 def pss(children):
-    # Include the engine server, not the replay client or D-Bus daemon.
+    # Include model workers launched by the IM, but not the session bus,
+    # portal services or replay client. Children can be spawned by any thread.
+    roots = {child.pid for child in children}
+    parents = {}
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            stat = (proc / "stat").read_text().rsplit(")", 1)[1].split()
+            parents[int(proc.name)] = int(stat[1])
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+    pids = roots.copy()
+    while extra := {pid for pid, parent in parents.items() if parent in pids} - pids:
+        pids.update(extra)
     total = 0
-    for child in children:
-        if child.poll() is not None:
-            raise RuntimeError("Input service stopped")
-        mem = Path(f"/proc/{child.pid}/smaps_rollup").read_text().splitlines()
+    names = []
+    for pid in sorted(pids):
+        proc = Path("/proc") / str(pid)
+        try:
+            name = (proc / "comm").read_text().strip()
+            mem = (proc / "smaps_rollup").read_text().splitlines()
+        except (FileNotFoundError, ProcessLookupError):
+            if pid in roots:
+                raise RuntimeError("Input service stopped")
+            continue
         total += int(next(line.split()[1] for line in mem if line.startswith("Pss:")))
-    return round(total / 1024, 1)
+        names.append(name)
+    if any(child.poll() is not None for child in children):
+        raise RuntimeError("Input service stopped")
+    return round(total / 1024, 1), sorted(names)
 
 
 def connect(im):
@@ -196,7 +223,8 @@ def replay(im, delay, reverse, idle):
     if "".join(commits) != "你好":
         raise RuntimeError("Canary did not commit the expected Chinese text")
     reset()
-    before = pss(children)
+    before, warm_names = pss(children)
+    active = []
     rows, keys, spaces = [], [], []
     for case in cases:
         reset()
@@ -219,18 +247,25 @@ def replay(im, delay, reverse, idle):
         rows.append([case["id"], result == target, rank, bool(words), bool(result),
                      bool(words and words[0] != result), bool(prefix), handled and ok,
                      edits(result, target), len(target)])
-    memory = [before, pss(children)]
+        if len(rows) % 100 == 0 or len(rows) == len(cases):
+            value, names = pss(children)
+            active.append([len(rows), value, names])
+            print(im, len(rows), value, names, file=sys.stderr, flush=True)
+    memory = [before, active[-1][1]]
+    idle_names = []
     if idle:
         reset()
         time.sleep(idle)
-        memory.append(pss(children))
+        value, idle_names = pss(children)
+        memory.append(value)
 
     def quantiles(values):
         values.sort()
         return [round(values[math.ceil(len(values) * p / 100) - 1] / 1e6, 3) for p in (50, 95, 99)]
 
     print(json.dumps(dict(rows=rows, key_ms=quantiles(keys), space_ms=quantiles(spaces),
-                          keys=len(keys), first_ms=round(first/1e6, 3), pss_mib=memory)))
+                          keys=len(keys), first_ms=round(first/1e6, 3), pss_mib=memory,
+                          active_pss=active, warm_processes=warm_names, idle_processes=idle_names)))
 
 
 def paired(base, other):
@@ -252,13 +287,21 @@ def paired(base, other):
 
 def report(paths):
     runs = [json.loads(path.read_text()) for path in paths]
-    if len({(d["sha256"], d["delay"], d["reverse"]) for d in runs}) != 1:
-        raise ValueError("Different corpus, wait time or input order")
-    if len({d["method"] for d in runs}) != len(runs):
-        raise ValueError("Duplicate method")
+    if len({(d["sha256"], d["delay"], d["reverse"], d["idle"], d["keys"]) for d in runs}) != 1:
+        raise ValueError("Different corpus, wait time, idle window, key count or input order")
+    identities = {(d["method"], d.get("core_sha256"), d.get("runtime_sha256")) for d in runs}
+    if len(identities) != len(runs):
+        raise ValueError("Duplicate method and configuration")
     base = next((d for d in runs if d["method"] == "inkflow"), None)
     if not base:
         raise ValueError("Include the InkFlow result for paired comparison")
+    # Retain distinct InkFlow configurations in one paired comparison.
+    if sum(d["method"] == "inkflow" for d in runs) > 1:
+        for path, data in zip(paths, runs):
+            if data["method"] == "inkflow":
+                data["method"] = f"inkflow/{path.stem}"
+    if len({d["method"] for d in runs}) != len(runs):
+        raise ValueError("Use distinct filenames for InkFlow configurations")
     hits = {r[0]: r[1] for r in base["rows"]}
     if any([r[0] for r in d["rows"]] != list(hits) for d in runs):
         raise ValueError("Different sample IDs or order")
@@ -272,10 +315,12 @@ def report(paths):
               sum(bool(r[2]) for r in rows) if pages else "-", pages,
               round(100 * sum(r[8] for r in rows) / sum(r[9] for r in rows), 2),
               sum(not r[7] for r in rows), *paired(hits, scores), sep="\t")
-    print("\n输入法\t编码键数\tP50/ms\tP95/ms\tP99/ms\t空格P95/ms\tPSS/MiB（暖机、结束、可选闲置）")
+    from statistics import median
+    print("\n输入法\t编码键数\tP50/ms\tP95/ms\tP99/ms\t空格P95/ms\t活跃PSS中位/MiB\tPSS/MiB（暖机、结束、可选闲置）")
     for data in runs:
+        active = [sample[1] for sample in data.get("active_pss", [])]
         print(data["method"], data["keys"], *data["key_ms"], data["space_ms"][1],
-              *data["pss_mib"], sep="\t")
+              round(median(active), 1) if active else "-", *data["pss_mib"], sep="\t")
 
 
 def main():

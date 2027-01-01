@@ -1,0 +1,13 @@
+{
+  "KPlugin": {
+    "Id": "inkflow-focus",
+    "Name": "InkFlow Application Focus",
+    "Description": "Send the active window class to the local InkFlow input method",
+    "Version": "1.0",
+    "License": "GPL-3.0-or-later",
+    "EnabledByDefault": false
+  },
+  "KPackageStructure": "KWin/Script",
+  "X-Plasma-API": "javascript",
+  "X-Plasma-MainScript": "code/main.js"
+}

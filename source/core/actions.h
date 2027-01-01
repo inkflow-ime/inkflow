@@ -1,5 +1,6 @@
 #pragma once
 #include "input.h"
+#include "application.h"
 #include "../engine/routing.h"
 #include <algorithm>
 #include <utility>
@@ -160,19 +161,6 @@ struct DeleteConfirmation {
         return false;
     }
 };
-
-inline bool validAppId(std::string_view app) {
-#ifdef _WIN32
-    if (app.ends_with(".exe") || app.empty() || app.size() > 128) return false;
-    return std::all_of(app.begin(), app.end(), [](unsigned char c) {
-        return c >= 128 || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-               c == '.' || c == '_' || c == '-';
-    });
-#else
-    return !app.empty() && app.size() <= 128 &&
-           app.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._-") == std::string_view::npos;
-#endif
-}
 
 // A settings edit and a change to remembered modes are independent.
 // Never replace unreadable memory with the choices from just this process.

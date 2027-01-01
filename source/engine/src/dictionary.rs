@@ -22,6 +22,7 @@ type Rows = BTreeMap<String, Vec<(String, f64)>>;
 pub struct Verified {
     prepared: Option<Arc<crate::spelling::Rules>>,
     widths: HashMap<String, usize>,
+    context: Option<fs::File>,
     files: HashMap<String, fs::File>,
     digest: String,
     layouts: HashMap<String, Arc<Layout>>,
@@ -34,6 +35,7 @@ pub struct Verified {
 #[derive(Clone)]
 pub struct Dictionary {
     index: Arc<Verified>,
+    pub(crate) context: Option<Arc<crate::context::Pairs>>,
     views: HashMap<String, Arc<Index>>,
     digest: String,
 }
@@ -120,6 +122,10 @@ impl Verified {
             return Err(bad());
         }
         let mut index = Self::default();
+        index.context = crate::context::verify(folder, &manifest);
+        if full && manifest.get("context").is_some() && index.context.is_none() {
+            return Err(bad());
+        }
         index.abbreviations = abbreviations;
         for (id, map) in layouts {
             if map.is_empty() || map.keys().any(|s| s.is_empty() || s.len() > 64) {
@@ -215,6 +221,7 @@ impl Verified {
         }
         Ok(Dictionary {
             index: self.clone(),
+            context: self.context.as_ref().and_then(crate::context::Pairs::map).map(Arc::new),
             views,
             digest: self.digest.clone(),
         })

@@ -2,6 +2,13 @@
 
 # InkFlow
 
+<!-- downloads:start -->
+[![下载 Windows 11 x64 安装包（EXE）](https://img.shields.io/badge/Windows_11-%E4%B8%8B%E8%BD%BD_EXE-0078D4?style=for-the-badge)](https://github.com/inkflow-ime/inkflow/releases/download/v0.1.0-beta.1/InkFlow-0.1.0-beta.1-Windows11-x64-Setup.exe)
+[![下载 Ubuntu 26.04 x86_64 安装包（tar.gz）](https://img.shields.io/badge/Ubuntu_26.04-%E4%B8%8B%E8%BD%BD_tar.gz-E95420?style=for-the-badge&logo=ubuntu&logoColor=white)](https://github.com/inkflow-ime/inkflow/releases/download/v0.1.0-beta.1/InkFlow-0.1.0-beta.1-Ubuntu26.04-x86_64.tar.gz)
+
+[v0.1.0-beta.1](https://github.com/inkflow-ime/inkflow/releases/tag/v0.1.0-beta.1) · [全部版本](https://github.com/inkflow-ime/inkflow/releases) · [安装指南](docs/INSTALL.md)
+<!-- downloads:end -->
+
 InkFlow 是一款可编程的中文输入法，支持离线全拼、五种双拼和独立安装的码表与转写方案。外部 Agent 可通过 CLI 创建和管理方案、主题与插件。
 
 基础包包含输入引擎、基础词典、Rune 面板、11 款主题、插件宿主和 CLI。默认使用全拼和工坊主题。功能插件、语音和额外模型[按需安装](docs/AI.md#独立作品)。
@@ -10,7 +17,7 @@ InkFlow 是一款可编程的中文输入法，支持离线全拼、五种双拼
 
 ## 开始使用
 
-当前为 [v0.1.0-beta.1 预览版](https://github.com/inkflow-ime/inkflow/releases/tag/v0.1.0-beta.1)。先看系统要求，再任选一种方式安装。
+请先确认系统要求，再选择下载安装包或使用 npx 安装。
 
 - **Ubuntu 26.04 x86_64** · 推荐 [Fcitx5](docs/INSTALL.md#fcitx5)，也可选 [IBus 预览版](docs/INSTALL.md#ibus)。
 - **[Windows 11 x64](docs/INSTALL.md#windows)** · 安装包未签名，尚未完成实机验收。

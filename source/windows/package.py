@@ -72,7 +72,7 @@ def source_archive(stage):
             "sdk/*/LICENSE", "sdk/plugin/examples/LICENSE", "sdk/*/*.rs", "sdk/*/*.tsx", "sdk/plugin/examples/*.json",
             "source/bindings/generate.py", "source/bindings/spec/*", "source/bindings/generated/*",
             "source/bindings/tools/Cargo.*", "source/bindings/tools/src/*.rs",
-            "source/engine/probe.cpp","source/engine/prepare_lexicon.py","source/engine/schemes.json","source/engine/terms.txt", "source/rune-fonts/*.rs",
+            "source/engine/probe.cpp","source/engine/prepare_lexicon.py","source/engine/distill.py","source/engine/context.bin","source/engine/schemes.json","source/engine/terms.txt", "source/rune-fonts/*.rs",
             "source/voice/bpe.vocab", "licenses/sherpa-deps.txt",
             "source/voice/recognizer.c", "source/voice/windows.cpp", "source/voice/README.md",
             "source/desktop/build.rs", "source/desktop/src/routing.cpp", "source/desktop/src/registry.json", "source/desktop/src/locale.json",

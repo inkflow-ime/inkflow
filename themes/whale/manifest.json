@@ -5,6 +5,7 @@
   "fontSize": 17,
   "weight": 500,
   "layout": "row",
+  "rowCost": {"fixed": 12, "item": 22, "gap": 1, "pager": 68},
   "maxChars": 12,
   "maxTextWidth": 170,
   "longLead": true,

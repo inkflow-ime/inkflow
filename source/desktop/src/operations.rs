@@ -282,8 +282,8 @@ impl Operations {
             "parts":["overview","guide","types","example","spelling"],"layouts":inkflow_project_data::schemes::DISTRIBUTION["layouts"],"base":["table","raw","inline"],"parser":["exact","tolerant","raw"],"search":["direct","sentence"],"scoring":["length","frequency"],"budget_ms":6,
             "requires":["text","preedit","selection","module-v1","lexicon-v3","spelling-v1","sentence-v1","position","repeat","reselect"],
             "token_mode":["replace","augment"],
-            "preference_policy":{"cap":"1..255 (5), maximum count used for score","threshold":"1..255 (1)","boost":"0..20 (3)","scope":["scheme","application"]},
-            "sentence":{"requires":"sentence-v1","search":"sentence","beam":"1..64 (24)","nbest":"1..beam (min(beam,8))","recall":"1..64 (16) per internal span and match type","prune_gap":"0..100 (unset), intermediate score gap outside reserved histories","word_bias":"-16..16 (0) per additional word","gain":"signed (default) | pairs (positive non-initial), bigram only","scale":"0..4 (1), bigram only","reserve":"0..beam, default ceil(beam/4), distinct histories","trigram_scale":"0..4 (1), trigram only","trigram":{"source":"data/trigram.tsv or data/<sha256>.msng","format":"MSNG v1","tsv":"before TAB previous TAB next TAB gain","metadata":["source","license","redistribute"]},"bigram":{"source":"data/bigram.tsv or data/<sha256>.msng","format":"MSNG v1","tsv":"previous TAB next TAB gain; empty previous starts sentence","metadata":["source","license","redistribute"]},"errors":["missing_required_component","invalid_sentence","invalid_scheme_algorithm"]},
+            "preference_policy":{"span_weighted":"boolean (true), phonetic only, reduce partial-match bonuses","cap":"1..255 (5), maximum count used for score","threshold":"1..255 (1)","boost":"0..20 (3)","scope":["scheme","application"]},
+            "sentence":{"requires":"sentence-v1","search":"sentence","beam":"1..64 (24)","nbest":"1..beam (min(beam,8))","recall":"1..64 (16) per internal span and match type","prune_gap":"0..100 (unset), intermediate score gap outside reserved histories","word_bias":"-16..16 (0) per additional word","exact_bias":"-16..16 (word_bias) for additional exact phonetic words and aliases","char_weight":"0..4 (0) packaged character transitions, phonetic only","gain":"signed (default) | pairs (positive non-initial), bigram only","scale":"0..4 (1), bigram only","reserve":"0..beam, default ceil(beam/4), distinct histories","trigram_scale":"0..4 (1), trigram only","trigram":{"source":"data/trigram.tsv or data/<sha256>.msng","format":"MSNG v1","tsv":"before TAB previous TAB next TAB gain","metadata":["source","license","redistribute"]},"bigram":{"source":"data/bigram.tsv or data/<sha256>.msng","format":"MSNG v1","tsv":"previous TAB next TAB gain; empty previous starts sentence","metadata":["source","license","redistribute"]},"errors":["missing_required_component","invalid_sentence","invalid_scheme_algorithm"]},
             "spelling":{"requires":"spelling-v1","fields":["rules","completion","correction","neighbors"],"rule":{"code":"string","kind":"alias | abbreviation | fuzzy | correction","readings":["syllable"],"cost":"0..=100","option":"boolean option name"},"kinds":["alias","abbreviation","fuzzy","correction"],"limits":{"rules":inkflow_project_data::schemes::MAX_SPELLING_RULES,"readings_per_rule":inkflow_project_data::schemes::MAX_RULE_READINGS,"total_readings":inkflow_project_data::schemes::MAX_TOTAL_READINGS,"code_bytes":64,"body_bytes":inkflow_project_data::schemes::MAX_SPELLING_BYTES,"neighbor_pairs":inkflow_project_data::schemes::MAX_NEIGHBOR_PAIRS}}})))
     }
     pub fn project_list(&self) -> Reply {
@@ -675,6 +675,24 @@ impl Operations {
         }
         self.run(|s| s.undo(true, false))
     }
+    fn diagnostics_application(&self, request: ApplicationQuery) -> Reply {
+        anyhow::ensure!(
+            request.delay_ms <= 30000,
+            Issue::new("invalid_request", "delay_ms", "Use 0 to 30000 milliseconds.")
+        );
+        std::thread::sleep(std::time::Duration::from_millis(request.delay_ms.into()));
+        let frontend = self.0.frontend();
+        let (app, source) = health::application(frontend)
+            .unwrap_or_else(|_| (String::new(), "unavailable".into()));
+        let recognized = crate::valid_app(&app)
+            && matches!(source.as_str(), "client" | "gnome" | "kwin" | "x11" | "process");
+        let source = if recognized || matches!(source.as_str(), "unavailable" | "inactive" | "private") {
+            source.as_str()
+        } else {
+            "unknown"
+        };
+        Ok(json!({"frontend":frontend.name(), "application":recognized.then_some(app), "source":source}))
+    }
     pub fn diagnostics_read(&self) -> Reply {
         self.run(|s| {
             let mut report =
@@ -797,6 +815,15 @@ impl Operations {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct Empty {}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ApplicationQuery {
+    /// Wait before sampling the focused input context once.
+    #[serde(default)]
+    #[schemars(range(max = 30000))]
+    delay_ms: u32,
+}
 macro_rules! operations {
     ($($name:ident $($arg:ty)? => $description:literal),* $(,)?) => {
         pub const NAMES:&[&str]=&[$(stringify!($name)),*];
@@ -882,5 +909,6 @@ operations! {
     project_remove Removal => "Remove a project or preset",
     config_scope_test ScopeTest => "Probe dictionary scope with synthetic entries",
     history_undo => "Undo the most recent managed change",
+    diagnostics_application ApplicationQuery => "Identify the focused application once, without window titles or input",
     diagnostics_read => "Read redacted runtime diagnostics",
 }

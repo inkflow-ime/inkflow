@@ -2,6 +2,7 @@
 #include "keys.h"
 #include "../plugin/review.h"
 #include "../plugin/applications.h"
+#include "../plugin/focus.h"
 #include <algorithm>
 #include <cstring>
 #include <memory>
@@ -15,9 +16,15 @@ const string base = string(g_get_user_data_dir()) + "/inkflow";
 Applications apps(base);
 InkRuntime *runtime;
 bool privateMode = false;
+DesktopFocus desktop;
+struct Engine;
+Engine *active = nullptr;
 
 Field inputField(guint purpose, guint hints) {
-    if (hints & IBUS_INPUT_HINT_PRIVATE)
+    // IBUS_INPUT_HINT_HIDDEN_TEXT (bit 12) also arrives from newer daemons
+    // when the host was built with headers predating IBus 1.5.34.
+    constexpr guint hiddenText = 1u << 12;
+    if (hints & (IBUS_INPUT_HINT_PRIVATE | hiddenText))
         return Field::Private;
     switch (purpose) {
     case IBUS_INPUT_PURPOSE_PASSWORD:
@@ -51,6 +58,7 @@ struct Engine {
         ink_session_new(runtime, PANEL_IBUS_PAGE_LIMIT), ink_session_free};
     Applications::Choice choice;
     string context, program;
+    AppIdentity identity;
     bool enabled = false, composing = false, url = false;
     uint64_t continuation[2]{};
     bool history = false;
@@ -61,6 +69,7 @@ struct Engine {
 
     explicit Engine(IBusEngine *engine) : bus(engine) {}
     ~Engine() {
+        if (active == this) active = nullptr;
         if (serviceTimer) g_source_remove(serviceTimer);
         cancelHold();
         if (errorTimer) g_source_remove(errorTimer);
@@ -192,10 +201,12 @@ struct Engine {
         ibus_prop_list_append(props, mode);
         ibus_engine_register_properties(bus, props);
     }
-    void apply(Field field, bool changed = false) {
+    void apply(Field field, bool changed = false, bool offer = true) {
         if (!enabled || context.empty()) return;
         apps.reload();
-        auto next = apps.choose(program, field);
+        if (field == Field::Private) identity = {};
+        else if (changed || choice.field == Field::Private) identity = desktop.resolve(program);
+        auto next = apps.choose(identity.id, field);
         const bool newTarget = changed || choice.field != next.field || choice.app != next.app;
         if (!newTarget && (choice.generation == apps.generation || composing || pluginTask.active())) return;
         if (newTarget) ++epoch;
@@ -212,11 +223,12 @@ struct Engine {
         ink_private(session.get(), privateMode || field == Field::Private);
         requestSurrounding();
         showMode();
-        if (newTarget && router.processing() && !privateMode && field == Field::Text &&
+        if (offer && newTarget && router.processing() && !privateMode && field == Field::Text &&
             !selectedText && (apps.bindings.feedback(choice.app) & 1)) dispatch(INK_OFFER);
     }
     void focus(const char *id, std::string_view client) {
-        const bool changed = context != id;
+        const bool changed = active != this || context != id;
+        active = this;
         if (changed) {
             taskKey = 0;
             commandKeys.clear();
@@ -227,12 +239,13 @@ struct Engine {
         // A toolkit name on its own is not an application ID.
         auto sep = client.find(':');
         auto previous = program;
-        program = sep == client.npos ? "" : client.substr(sep + 1);
+        program = sep == client.npos ? client : client.substr(sep + 1);
         guint purpose; guint hints;
         ibus_engine_get_content_type(bus, &purpose, &hints);
         apply(inputField(purpose, hints), changed || program != previous);
     }
     void blur() {
+        if (active == this) active = nullptr;
         ++epoch;
         ink_blur(session.get());
         taskKey = 0;
@@ -567,6 +580,85 @@ struct Engine {
     }
 };
 
+// IBus uses a private bus. Desktop owners and the CLI use the session bus.
+string shellOwner, kwinOwner;
+void desktopChanged() {
+    if (!active || !active->enabled || !DesktopFocus::proxy(applicationId(active->program))) return;
+    active->taskKey = 0;
+    active->commandKeys.clear();
+    active->apply(active->choice.field, true, false);
+}
+
+void receive(GDBusConnection *, const char *sender, const char *, const char *,
+             const char *method, GVariant *args, GDBusMethodInvocation *call, gpointer) {
+    std::string_view name(method);
+    if (name == "Application") {
+        string app, source = "inactive";
+        if (active && active->enabled && !active->context.empty()) {
+            if (privateMode || active->choice.field == Field::Private) source = "private";
+            else {
+                app = active->choice.app;
+                source = active->identity.source;
+            }
+        }
+        g_dbus_method_invocation_return_value(call, g_variant_new("(ss)", app.c_str(), source.c_str()));
+        return;
+    }
+    const char *id = nullptr;
+    if (sender && shellOwner == sender && name == "Focus") {
+        guint32 window;
+        g_variant_get(args, "(u&s)", &window, &id);
+        if (desktop.setGnome(window, id)) desktopChanged();
+    } else if (sender && kwinOwner == sender && name == "KWinFocus") {
+        const char *token;
+        g_variant_get(args, "(&s&s)", &token, &id);
+        if (desktop.setKwin(token, id)) desktopChanged();
+    } else {
+        g_dbus_method_invocation_return_error(call, G_DBUS_ERROR, G_DBUS_ERROR_ACCESS_DENIED, "Invalid sender");
+        return;
+    }
+    g_dbus_method_invocation_return_value(call, nullptr);
+}
+
+void connectDesktop(GDBusConnection *bus, const char *, gpointer) {
+    static const GDBusInterfaceVTable handlers = {receive, nullptr, nullptr, {}};
+    auto *node = g_dbus_node_info_new_for_xml(R"(
+        <node>
+          <interface name="org.inkflow.Diagnostics">
+            <method name="Application"><arg type="s" direction="out"/><arg type="s" direction="out"/></method>
+          </interface>
+          <interface name="org.gnome.Shell.Extensions.InkFlow">
+            <method name="Focus"><arg type="u"/><arg type="s"/></method>
+            <method name="KWinFocus"><arg type="s"/><arg type="s"/></method>
+          </interface>
+        </node>)", nullptr);
+    for (auto **i = node->interfaces; *i; ++i)
+        g_dbus_connection_register_object(bus, "/org/fcitx/Fcitx5/InkFlow", *i, &handlers,
+                                          nullptr, nullptr, nullptr);
+    g_dbus_node_info_unref(node);
+    for (auto *service : {"org.gnome.Shell", "org.kde.KWin"})
+        g_bus_watch_name_on_connection(bus, service, G_BUS_NAME_WATCHER_FLAGS_NONE,
+            [](GDBusConnection *c, const char *name, const char *owner, gpointer) {
+                if (std::string_view(name) == "org.kde.KWin") {
+                    kwinOwner = owner;
+                } else {
+                    shellOwner = owner;
+                    g_dbus_connection_call(c, owner, "/org/gnome/Shell/Extensions/InkFlow",
+                        "org.gnome.Shell.Extensions.InkFlow", "RefreshFocus", nullptr, nullptr,
+                        G_DBUS_CALL_FLAGS_NO_AUTO_START, 500, nullptr, nullptr, nullptr);
+                }
+            },
+            [](GDBusConnection *, const char *name, gpointer) {
+                if (std::string_view(name) == "org.kde.KWin") {
+                    kwinOwner.clear();
+                    if (desktop.setKwin({}, {})) desktopChanged();
+                } else {
+                    shellOwner.clear();
+                    if (desktop.setGnome(0, {})) desktopChanged();
+                }
+            }, nullptr, nullptr);
+}
+
 IBusEngine *create(IBusFactory *factory, const char *name, gpointer) {
     if (std::string_view(name) != "inkflow")
         return nullptr;
@@ -580,6 +672,7 @@ IBusEngine *create(IBusFactory *factory, const char *name, gpointer) {
                            [](gpointer p) { delete static_cast<Engine *>(p); });
     g_signal_connect(bus, "enable", G_CALLBACK(+[](IBusEngine *, Engine *s) {
         s->enabled = true;
+        if (!s->context.empty()) active = s;
         guint purpose; guint hints;
         ibus_engine_get_content_type(s->bus, &purpose, &hints);
         s->apply(inputField(purpose, hints), true);
@@ -645,8 +738,12 @@ int main() {
     }), nullptr);
     auto owner = ibus_bus_request_name(bus, "org.freedesktop.IBus.InkFlow",
                                        IBUS_BUS_NAME_FLAG_DO_NOT_QUEUE);
-    if (owner == IBUS_BUS_REQUEST_NAME_REPLY_PRIMARY_OWNER)
+    if (owner == IBUS_BUS_REQUEST_NAME_REPLY_PRIMARY_OWNER) {
+        auto service = g_bus_own_name(G_BUS_TYPE_SESSION, "org.inkflow.IBus",
+            G_BUS_NAME_OWNER_FLAGS_DO_NOT_QUEUE, connectDesktop, nullptr, nullptr, nullptr, nullptr);
         ibus_main();
+        g_bus_unown_name(service);
+    }
     g_object_unref(factory);
     g_object_unref(bus);
     ink_runtime_free(runtime);

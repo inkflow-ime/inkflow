@@ -874,13 +874,14 @@ pub fn validate(source: &V) -> Result<(), &'static str> {
     if let Some(policy) = m.get("preference") {
         if !policy.as_object().is_some_and(|o| {
             o.keys()
-                .all(|k| matches!(k.as_str(), "scope" | "threshold" | "boost" | "cap" | "feedback"))
+                .all(|k| matches!(k.as_str(), "scope" | "threshold" | "boost" | "cap" | "feedback" | "span_weighted"))
         }) || policy
             .get("scope")
             .is_some_and(|v| !matches!(v.as_str(), Some("scheme" | "application")))
             || policy
                 .get("feedback")
                 .is_some_and(|v| !v.is_boolean() || v == true && !m.contains_key("module"))
+            || policy.get("span_weighted").is_some_and(|v| !phonetic(base) || !v.is_boolean())
             || policy.get("cap").is_some_and(|v| !matches!(v.as_u64(), Some(1..=255)))
             || policy
                 .get("threshold")
@@ -1031,7 +1032,7 @@ pub fn validate(source: &V) -> Result<(), &'static str> {
         let beam = sentence["beam"].as_u64().unwrap_or(24);
         if !sentence
             .as_object()
-            .is_some_and(|o| o.keys().all(|k| matches!(k.as_str(), "beam" | "nbest" | "recall" | "prune_gap" | "scale" | "gain" | "word_bias" | "trigram_scale" | "reserve")))
+            .is_some_and(|o| o.keys().all(|k| matches!(k.as_str(), "beam" | "nbest" | "recall" | "prune_gap" | "scale" | "gain" | "char_weight" | "exact_bias" | "word_bias" | "trigram_scale" | "reserve")))
             || sentence
                 .get("beam")
                 .is_some_and(|v| !matches!(v.as_u64(), Some(1..=64)))
@@ -1043,6 +1044,10 @@ pub fn validate(source: &V) -> Result<(), &'static str> {
             || sentence.get("reserve").is_some_and(|v| !v.as_u64().is_some_and(|n| n <= beam))
             || sentence.get("trigram_scale").is_some_and(|v| !m.contains_key("trigram")
                 || !v.as_f64().is_some_and(|n| (0.0..=4.0).contains(&n)))
+            || sentence.get("char_weight").is_some_and(|v| !phonetic(base)
+                || !v.as_f64().is_some_and(|n| (0.0..=4.0).contains(&n)))
+            || sentence.get("exact_bias").is_some_and(|v| !phonetic(base)
+                || !v.as_f64().is_some_and(|n| (-16.0..=16.0).contains(&n)))
             || sentence.get("word_bias").is_some_and(|v| !v.as_f64().is_some_and(|n| (-16.0..=16.0).contains(&n)))
             || sentence.get("gain").is_some_and(|v| !m.contains_key("bigram")
                 || !matches!(v.as_str(),Some("signed" | "pairs")))

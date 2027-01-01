@@ -37,8 +37,10 @@ printf '%s' '{"settings":{"count":7},"mode":"commit"}' | inkflow config apply --
 | connection | list、describe、check 离线查看。apply 预览仅传 plugin、service，提交再通过 stdin 给 headers，或指定私有 backup。remove 撤销。修改 WebSocket 后重连 |
 | draft | open、save、suggest、accept、reject 使用草稿版本、UTF-8 字节范围和预览收据 |
 | history | list 查看摘要，undo 预览并撤销栈顶变更。下载、凭据及外部副作用不在撤销范围内 |
-| diagnostics | read 查看脱敏诊断 |
+| diagnostics | read 查看脱敏诊断，application 单次查询当前输入目标 |
 | runtime | status 查询安装及能力。Fcitx5 可 reload 或 restart 面板。retry 重试插件 |
+
+`diagnostics application` 可选 `delay_ms`（0 到 30000，默认 0）。[延时切换应用示例](CUSTOMIZATION.md#确认应用标识)。返回前端 `frontend`、应用标识 `application` 和来源 `source`。来源包括客户端 `client`、GNOME 扩展 `gnome`、KWin 脚本 `kwin`、X11 窗口 `x11` 和 Windows 进程 `process`。应用标识为 null 时不要创建绑定。`inactive` 表示没有可公开查询的活动会话，`private` 表示隐私保护，`unknown` 表示无法确定标识，`unavailable` 表示运行组件未响应或尚未支持查询。
 
 `config resolve` 传 `application`，可选 `field` 为 text、terminal、address、number、private。Windows 可补 class 和 title。`config dictionary` 传 path、name、action，分别用 new、append、replace 新建、追加或替换。`config clear` 的 target 选 learning、modes 或 plugin。modes 可限定 application，plugin 需 plugin 和 scope（events 或 action-动作名）。清理无法撤销。
 

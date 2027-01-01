@@ -88,12 +88,7 @@ Preferences::Preferences() {
 }
 
 std::string Preferences::applicationId(std::wstring name) {
-    name.erase(0, name.find_last_of(L'\\') + 1);
-    for (auto &c : name) if (c >= L'A' && c <= L'Z') c += L'a'-L'A';
-    auto app = utf8(name);
-    if (app.ends_with(".exe"))
-        app.resize(app.size() - 4);
-    return validAppId(app) ? app : std::string{};
+    return ::applicationId(utf8(name));
 }
 
 bool Preferences::update() {

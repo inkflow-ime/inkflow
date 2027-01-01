@@ -143,6 +143,12 @@ pub(super) fn solve(
         }
     }
 
+    // Cache a boundary ID per retained path. The inner beam loop must not
+    // decode the same UTF-8 word for every predecessor and successor.
+    let mut tails = Vec::new();
+    if let Some(table) = opts.context {
+        tails.push(table.id(opts.previous.chars().next_back()));
+    }
     let mut histories = HashMap::new();
     let mut arena = vec![Node {
         prev: 0,
@@ -160,7 +166,15 @@ pub(super) fn solve(
         for &edge in edges.iter().rev() {
             let e = flat[edge];
             let start = e.span.start;
-            let own = scorer.score(e) + if start == 0 { 0. } else { opts.word_bias };
+            let exact = matches!(e.phonetic, Some(Kind::Exact | Kind::Alias));
+            let context = opts.context.filter(|_| e.phonetic.is_some() && e.source != "abbreviation");
+            let bias = if exact { opts.exact_bias } else { opts.word_bias };
+            let mut own = scorer.score(e) + if start == 0 { 0. } else { bias };
+            let head = context.map(|table| {
+                let (head, internal) = table.word(&e.text);
+                own += opts.char_weight * internal;
+                (table, head)
+            });
             for prev in ranges[start].clone() {
                 let node = arena[prev];
                 let previous = if prev == 0 {
@@ -176,6 +190,9 @@ pub(super) fn solve(
                     opts.previous
                 };
                 let mut score = node.score + own + opts.gain(before, previous, &e.text);
+                if let Some((table, id)) = head {
+                    score += opts.char_weight * table.score(tails[prev], id);
+                }
                 if !transitions.is_empty()
                     && let Some(gain) = transitions.get(&(node.edge, edge))
                 {
@@ -189,6 +206,12 @@ pub(super) fn solve(
         }
         prune(&mut rows, &arena, &ids, opts, &mut histories);
         let first = arena.len();
+        if let Some(table) = opts.context {
+            tails.extend(rows.iter().map(|row| {
+                let edge = flat[row.edge];
+                table.id(edge.phonetic.and_then(|_| edge.text.chars().next_back()))
+            }));
+        }
         arena.extend_from_slice(&rows);
         ranges[dest] = first..arena.len();
     }

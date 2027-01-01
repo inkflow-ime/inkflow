@@ -13,7 +13,7 @@ ifneq ($(shell pkg-config --exists ibus-1.0 xkbcommon && echo yes),)
 all: $(stage)/inkflow-ibus
 
 $(stage)/inkflow-ibus: ibus/engine.cpp $(stage)/libinkflow_core.so plugin/Makefile $(stage)/compiler
-	$(CXX) $(common) $$(pkg-config --cflags ibus-1.0 xkbcommon) $< -o $@ $(core) $$(pkg-config --libs ibus-1.0 xkbcommon)
+	$(CXX) $(common) $$(pkg-config --cflags ibus-1.0 xkbcommon) $< -o $@ $(core) -lxcb $$(pkg-config --libs ibus-1.0 xkbcommon)
 else
 all:
 	@echo "Skipping IBus (install libibus-1.0-dev and libxkbcommon-dev)" >&2
@@ -25,7 +25,7 @@ $(stage)/compiler: force
 	@if cmp -s $@.tmp $@; then rm $@.tmp; else mv $@.tmp $@; fi
 
 $(stage)/libinkflow.so: plugin/inkflow.cpp $(stage)/libinkflow_core.so plugin/Makefile $(stage)/compiler
-	$(CXX) $(common) -fPIC -shared -fvisibility=hidden -Wl,-z,defs $(includes) $< -o $@ $(core) $(fcitx)
+	$(CXX) $(common) -fPIC -shared -fvisibility=hidden -Wl,-z,defs $(includes) $< -o $@ $(core) $(fcitx) -lxcb
 
 $(stage)/inkflow-lookup: plugin/lookup.cpp $(stage)/libinkflow_core.so plugin/Makefile $(stage)/compiler
 	$(CXX) $(common) $< -o $@ $(core)

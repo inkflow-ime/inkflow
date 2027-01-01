@@ -1,4 +1,5 @@
 //! One composition, multiple sources. No window or platform handles.
+mod context;
 mod dictionary;
 mod search;
 mod spelling;

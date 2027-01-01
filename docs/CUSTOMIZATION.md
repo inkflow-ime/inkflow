@@ -26,6 +26,22 @@
 - 把小说人物词库限定到写作软件。若规则未生效，检查应用识别结果和该应用绑定的方案。
 - 给常用地址、签名设置快捷短语。保存时若同一编码已被其他窗口改动，先核对冲突。
 
+### 确认应用标识
+
+运行下面的命令，在 5 秒内切到目标应用，点进普通文本框，让 InkFlow 保持激活。命令只查询一次，不需要输入文字。
+
+```bash
+printf '%s' '{"delay_ms":5000}' | inkflow diagnostics application --input -
+```
+
+Windows PowerShell 使用 `'{"delay_ms":5000}' | .\InkFlow-CLI.exe diagnostics application --input -`。
+
+用返回的 `data.application` 调用 `config resolve` 核对配置。例如返回 `obsidian` 时，可用 `project bind` 给它绑定主题 `moth`。同一应用的多个窗口共享应用绑定。不同发行包可能提供不同标识，按实际返回值绑定。
+
+Linux 的 Fcitx5 和独立 IBus 优先使用客户端标识。客户端只报告代理名或工具包名时，GNOME Shell 50 通过扩展提供窗口类，KDE Plasma 6 通过可选 KWin 脚本提供窗口类，X11 可从焦点窗口及其父窗口取得 WM_CLASS。原生 Wayland 会话不会查询 Xwayland 的旧焦点。没有有效标识时使用全局配置。独立 IBus 使用系统候选窗，应用识别仍可用于方案、词库和插件。
+
+Windows TSF 使用进程文件名，移除末尾的 `.exe`。所有平台将 ASCII 大写转为小写。诊断命令不返回窗口标题、路径、按键或输入内容。
+
 ## 切换主题
 
 用 `project package` 的 ui-import 导入主题。Fcitx5 可切换自动、CPU、GPU 或系统候选窗，结束组词后生效。IBus 只使用系统候选窗。

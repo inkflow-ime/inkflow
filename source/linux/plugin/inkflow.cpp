@@ -36,6 +36,7 @@
 #include "../../core/input.h"
 #include "shortcuts.h"
 #include "applications.h"
+#include "focus.h"
 #include "../../bindings/generated/panel.h"
 #include "health.h"
 #include "../plugin/review.h"
@@ -67,6 +68,7 @@ struct State final : InputContextProperty {
     InputRouter router;
     InkSession *core = nullptr;
     Applications::Choice choice;
+    AppIdentity identity;
     bool url = false, history = false;
     uint64_t epoch = 0;
     uint64_t token = 0;
@@ -252,9 +254,11 @@ class Engine final : public InputMethodEngineV3 {
     std::vector<std::unique_ptr<HandlerTableEntry<EventHandler>>> watches;
     dbus::Bus *bus = nullptr;
     std::unique_ptr<dbus::ServiceWatcher> watcher;
-    std::unique_ptr<dbus::ServiceWatcherEntry> watchShell;
+    std::unique_ptr<dbus::ServiceWatcherEntry> watchShell, watchKwin;
     std::unique_ptr<dbus::Slot> object, binding, frame;
     string shell, renderer = "auto", backend = "native";
+    string kwin;
+    DesktopFocus desktop;
     struct Prepared {
         string backend;
         pid_t pid = -1;
@@ -1030,11 +1034,24 @@ class Engine final : public InputMethodEngineV3 {
         if (ref.get() && valid(ic))
             ic->updateUserInterface(UserInterfaceComponent::InputPanel);
     }
-    void applyMode(InputContext *ic, bool focus) {
+    void desktopChanged() {
+        auto *ic = active.get();
+        if (!valid(ic) || !DesktopFocus::proxy(applicationId(ic->program()))) return;
+        // Shell can reuse one IBus context even across windows of the same app.
+        taskKey = 0;
+        commandKeys.clear();
+        // A window notification does not attest to the new field's cursor.
+        applyMode(ic, true, false);
+    }
+    void applyMode(InputContext *ic, bool focus, bool offer = true) {
         auto *s = state(ic);
         applications.reload();
         syncRenderer();
-        auto c = applications.choose(ic->program(), fieldFor(ic));
+        const auto field = fieldFor(ic);
+        if (field == Applications::Field::Private) s->identity = {};
+        else if (focus || s->choice.field == Applications::Field::Private)
+            s->identity = desktop.resolve(ic->program());
+        auto c = applications.choose(s->identity.id, field);
         const bool newTarget = focus || s->choice.field != c.field || s->choice.app != c.app;
         if (!newTarget && (s->choice.generation == c.generation ||
                            (s->composing && !s->recall.selecting))) return;
@@ -1057,7 +1074,7 @@ class Engine final : public InputMethodEngineV3 {
             cancel(ic);
         else
             s->clear();
-        if (newTarget && !s->router.passthrough() && !privateMode && s->choice.field == Applications::Field::Text &&
+        if (offer && newTarget && !s->router.passthrough() && !privateMode && s->choice.field == Applications::Field::Text &&
             (applications.bindings.feedback(s->choice.app) & 1) && valid(ic))
             dispatch(ic, INK_OFFER);
         if (trace)
@@ -1651,7 +1668,17 @@ class Engine final : public InputMethodEngineV3 {
                     return true;
                 }
                 auto reply = m.createReply();
-                if (m.member() == "Status") {
+                if (m.member() == "Application") {
+                    auto *ic = active.get();
+                    string app, source = "inactive";
+                    if (ic && ic->hasFocus() && (secret(ic) || privateMode)) {
+                        source = "private";
+                    } else if (valid(ic)) {
+                        app = state(ic)->choice.app;
+                        source = state(ic)->identity.source;
+                    }
+                    reply << app << source;
+                } else if (m.member() == "Status") {
                     auto *ic = active.get();
                     reply << health.status(getpid(), pid, workerReady, bound, recovering,
                                            valid(ic) && ink_personal_active(state(ic)->core),
@@ -1670,9 +1697,22 @@ class Engine final : public InputMethodEngineV3 {
                 reply.send();
                 return true;
             }
+            if (m.interface() == iface && !kwin.empty() && m.sender() == kwin &&
+                m.member() == "KWinFocus" && m.signature() == "ss") {
+                string token, app;
+                m >> token >> app;
+                if (desktop.setKwin(token, app)) desktopChanged();
+                m.createReply().send();
+                return true;
+            }
             if (m.interface() != iface || shell.empty() || m.sender() != shell)
                 return false;
-            if (m.member() == "Suspend" && m.signature() == "u") {
+            if (m.member() == "Focus" && m.signature() == "us") {
+                uint32_t window;
+                string app;
+                m >> window >> app;
+                if (desktop.setGnome(window, app)) desktopChanged();
+            } else if (m.member() == "Suspend" && m.signature() == "u") {
                 uint32_t id;
                 m >> id;
                 suspendPanel(id);
@@ -1700,6 +1740,7 @@ class Engine final : public InputMethodEngineV3 {
                 if (id && id == current && valid(ic) && state(ic)->view == id && state(ic)->custom)
                     manage(ic, op, row);
             } else if (m.member() == "Disconnected") {
+                if (desktop.setGnome(0, {})) desktopChanged();
                 extensionAvailable = false;
                 fallback();
                 bound = false;
@@ -1716,17 +1757,25 @@ class Engine final : public InputMethodEngineV3 {
             return true;
         });
         watcher = std::make_unique<dbus::ServiceWatcher>(*bus);
+        watchKwin = watcher->watchService(
+            "org.kde.KWin", [this](const string &, const string &, const string &owner) {
+                kwin = owner;
+                if (desktop.setKwin({}, {})) desktopChanged();
+            });
         watchShell = watcher->watchService(
             "org.gnome.Shell", [this](const string &, const string &, const string &owner) {
                 if (bound)
                     fallback();
                 shell = owner;
+                if (desktop.setGnome(0, {})) desktopChanged();
                 extensionAvailable = false;
                 bound = false;
                 bindingNow = false;
                 binding.reset();
                 lastBind = 0;
                 if (!shell.empty()) {
+                    // The extension may have announced itself before this addon loaded.
+                    bus->createMethodCall(shell.c_str(), path, iface, "RefreshFocus").send();
                     start();
                     bind();
                 }

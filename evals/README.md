@@ -42,7 +42,31 @@ done
 
 - 上例只需本地 InkFlow 构建和系统拼音。[其他输入法的资源布局](comparison.md#复现)列在报告中。
 - 每轮用独立输出目录。新题倒序加 `--reverse --idle 35`，自建集改用 `--cases evals/cases.tsv`，公开集用下文的 `--cases "$data" --per-domain 10`。省略 `--per-domain` 回放全部。末键等待用 `--delay` 指定毫秒数，默认 50。等待时间复核用新题加 `--per-domain 4`，分别设置 `--delay 0` 和 `--delay 200`。
-- 汇总时须有 InkFlow，且语料摘要、样本顺序和等待时间一致。JSON 中 `rows` 依次记录编号、严格提交命中、前五排名（0 表示未找到）、是否读到候选、是否有有效提交、首项和提交是否不同、是否提前提交、按键是否全部处理、编辑距离和参考字数。只传合成或获准评测的语料。
+- 汇总时须有 InkFlow，且语料摘要、样本顺序、键数、等待和闲置时间一致。多个 InkFlow 构建或配置按 JSON 文件名区分，首个 InkFlow 为配对基准。活跃 PSS 统计每 100 句及结束时输入服务与子进程的内存总和，取各次快照中位数。JSON 中 `rows` 依次记录编号、严格提交命中、前五排名（0 表示未找到）、是否读到候选、是否有有效提交、首项和提交是否不同、是否提前提交、按键是否全部处理、编辑距离和参考字数。只传合成或获准评测的语料。
+
+### 复现 1,000 句全拼横评
+
+固定 [Tatoeba 中文](https://tatoeba.org/en/downloads)快照（CC BY 2.0 FR），使用 pypinyin 0.56.0、opencc-python-reimplemented 0.1.7。前 30,000 行留给之前的排序训练，第 30,906 行的拼音与既有样本重合。以下命令在仓库外生成与[本次评测](comparison.md)相同的题集。
+
+```bash
+set -eo pipefail
+echo "dc296c9808dabaf2c5c6ed17d74a9fdf7331fb1a4b171fe555acbe720884a010  $dump" | sha256sum -c -
+python3 -B evals/train_rank.py prepare "$dump" --limit 31001 |
+  awk 'BEGIN {print "id\tdomain\tpinyin\tsentence"} NR>30000 && NR!=30906 {printf "H%04d\ttatoeba\t%s\n", ++n, $0}' > "$out/cases.tsv"
+echo "2856dc781a7f60378b2c22581f4dbdc469994bc85be4df513f000d8cf28d31b1  $out/cases.tsv" | sha256sum -c -
+for name in nova qingjian pinyin rime msime base plus; do
+  method=$name
+  args=()
+  case "$name" in
+    base|plus) method=inkflow; args=(--bundle "$bundles/$name");;
+  esac
+  python3 -B evals/compare.py "$method" --assets "$assets" --cases "$out/cases.tsv" \
+    --delay 50 --idle 35 "${args[@]}" > "$out/$name.json" 2> "$out/$name.log"
+done
+python3 -B evals/compare.py --report "$out"/{base,plus,nova,msime,qingjian,pinyin,rime}.json
+```
+
+`$bundles/base` 和 `$bundles/plus` 都按[隔离目录约定](#学习排序)准备，相同核心和词典，均关闭学习。base 使用默认全拼，plus 通过 CLI 安装并启用 smart_pinyin 和 smart_rank。系统已安装 NumPy 时 site 可为空目录。核对水杉日志中的实际模型档位，以及增强版 JSON 的 active_pss 是否包含重排进程。
 
 ## 仅测 InkFlow 核心
 

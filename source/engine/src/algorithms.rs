@@ -105,8 +105,18 @@ struct Personal<'a> {
     cap: i32,
     threshold: i32,
     boost: f64,
+    input_bytes: usize,
 }
 impl Scorer for Personal<'_> {
+    fn sort(&self, words: &mut [Lexeme]) {
+        // Only one conversion and preference lookup per edge during recall.
+        words.sort_by_cached_key(|w| {
+            // Monotone float key, including signed zero (same order as total_cmp).
+            let bits = self.score(w).to_bits();
+            if bits >> 63 != 0 { bits } else { !bits ^ (1 << 63) }
+        });
+    }
+
     fn score(&self, w: &Lexeme) -> f64 {
         let base = self.base.score(w);
         // The decoder grants learnable identities. Display labels confer no permissions.
@@ -118,7 +128,17 @@ impl Scorer for Personal<'_> {
             .map_or_else(|| w.text.clone(), |d| d.convert(&w.text));
         match self.counts.get(&(w.reading.clone(), text)) {
             Some(n) if *n < 0 => base - 100.,
-            Some(n) if *n >= self.threshold => base + (*n).min(self.cap) as f64 * self.boost,
+            Some(n) if *n >= self.threshold => {
+                // A composition split into many common fragments must not
+                // earn a full personal bonus for every fragment.
+                let share = if w.phonetic.is_some() && self.input_bytes > 0 {
+                    let fraction = w.span.len() as f64 / self.input_bytes as f64;
+                    if w.boundaries.len() > 1 { fraction.max(0.6) } else { fraction }
+                } else {
+                    1.
+                };
+                base + (*n).min(self.cap) as f64 * self.boost * share
+            }
             _ => base,
         }
     }
@@ -137,6 +157,9 @@ pub(crate) struct Assembly {
     lookups: Vec<Lookup>,
     options: (usize, usize, f64),
     bonus: bool,
+    char_weight: f64,
+    span_weighted: bool,
+    exact_bias: Option<f64>,
     word_bias: f64,
     reserve: Option<usize>,
     recall: usize,
@@ -203,6 +226,9 @@ impl Assembly {
                 Some("always") => crate::search::Spacing::Always,
                 _ => crate::search::Spacing::Auto,
             },
+            span_weighted: item["preference"]["span_weighted"].as_bool().unwrap_or(true),
+            char_weight: item["sentence"]["char_weight"].as_f64().unwrap_or_default(),
+            exact_bias: item["sentence"]["exact_bias"].as_f64(),
             word_bias: item["sentence"]["word_bias"].as_f64().unwrap_or_default(),
             bonus: item["sentence"]["gain"] == "pairs",
             options: inkflow_project_data::schemes::sentence_options(item),
@@ -362,6 +388,7 @@ pub(super) fn generate(editor: &mut Composition) -> Vec<Candidate> {
         threshold: editor.threshold,
         cap: editor.preference_cap,
         boost: editor.boost,
+        input_bytes: if plan.span_weighted { raw.len() } else { 0 },
         traditional: dict.filter(|_| traditional),
         base,
     };
@@ -473,6 +500,9 @@ pub(super) fn generate(editor: &mut Composition) -> Vec<Candidate> {
         nbest,
         scale,
         bonus: plan.bonus,
+        context: dict.and_then(|d| d.context.as_deref()).filter(|_| plan.char_weight > 0.),
+        char_weight: plan.char_weight,
+        exact_bias: plan.exact_bias.unwrap_or(plan.word_bias),
         word_bias: plan.word_bias,
         model: plan.models[0].as_deref(),
         trigram: plan.models[1].as_deref(),

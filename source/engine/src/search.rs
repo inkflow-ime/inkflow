@@ -50,6 +50,9 @@ fn part(w: &Lexeme) -> Part {
 }
 pub trait Scorer {
     fn score(&self, word: &Lexeme) -> f64;
+    fn sort(&self, words: &mut [Lexeme]) {
+        words.sort_by(|a, b| self.score(b).total_cmp(&self.score(a)));
+    }
 }
 pub struct Length;
 impl Scorer for Length {
@@ -96,6 +99,9 @@ pub(crate) struct Options<'a> {
     pub before: &'a str,
     pub scale: f64,
     pub bonus: bool,
+    pub context: Option<&'a crate::context::Pairs>,
+    pub char_weight: f64,
+    pub exact_bias: f64,
     pub word_bias: f64,
     pub previous: &'a str,
     pub transitions: &'a [(usize, usize, f64)],
@@ -390,7 +396,7 @@ impl Decoder {
                     }
                 }
             }
-            list.sort_by(|a, b| scorer.score(b).total_cmp(&scorer.score(a)));
+            scorer.sort(list);
             if opts.is_some() {
                 list.dedup_by(|a, b| {
                     a.text == b.text
@@ -456,6 +462,9 @@ impl Decoder {
                 let mut score = scorer.score(w);
                 if let Some(o) = opts {
                     score += o.gain(o.before, o.previous, &w.text);
+                    if let Some(table) = o.context && w.phonetic.is_some() && w.source != "abbreviation" {
+                        score += o.char_weight * table.boundary(o.previous, &w.text);
+                    }
                 }
                 restore(&[w], score, spacing)
             })

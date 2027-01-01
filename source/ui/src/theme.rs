@@ -56,9 +56,13 @@ fn config(m: &Value, fonts: crate::typography::Typography) -> Result<Config, Str
         fonts,
         width: optional("width", 1, W as u64, 1152)? as usize,
         height: optional("height", 1, H as u64, 64)? as usize,
-        row: match m.get("layout").and_then(Value::as_str) {
-            None | Some("free") => false,
-            Some("row") => true,
+        row: match (m.get("layout"), m.get("rowCost")) {
+            (None, None) => None,
+            (Some(Value::String(layout)), None) if layout == "free" => None,
+            (Some(Value::String(layout)), cost) if layout == "row" => {
+                let cost = cost.filter(|v| v.is_object()).ok_or("E_ROW_COST")?;
+                Some(serde::Deserialize::deserialize(cost).map_err(|_| "E_ROW_COST")?)
+            }
             _ => return Err("E_LAYOUT".into()),
         },
         limit: optional("maxChars", 1, usize::MAX as u64, usize::MAX as u64)? as usize,

@@ -1,6 +1,7 @@
 {
   "api": 5, "entry": "index.tsx", "name": "凝露",
   "height": 64, "fontFamily": "Noto Sans CJK SC", "fontSize": 19, "weight": 500,
-  "layout": "row", "maxChars": 12, "maxTextWidth": 178, "longLead": true, "fps": 0,
+  "layout": "row",
+  "rowCost": {"fixed": 16, "item": 34, "gap": 0, "pager": 60}, "maxChars": 12, "maxTextWidth": 178, "longLead": true, "fps": 0,
   "assets": ["left.png", "glass.png", "drops.png", "lens-left.png", "lens.png", "lens-right.png"]
 }

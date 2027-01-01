@@ -22,6 +22,7 @@ uint64_t announcedSource{};
 bool privateTarget{};
 
 void releaseFocus() {
+    RemovePropW(window, L"InkFlow.ApplicationThread");
     RemovePropW(window, L"InkFlow.Focus");
     RemovePropW(window, L"InkFlow.Tip");
     if (!feedback.source) return;
@@ -278,7 +279,9 @@ LRESULT CALLBACK events(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (next >= Chinese && next <= PrivateEnglish) {
                 const bool privacy = next == PrivateChinese || next == PrivateEnglish;
                 if (!bindFocus(source, privacy)) return 0;
-                SetPropW(hwnd, L"InkFlow.Focus", HANDLE(DWORD(source)));
+                const auto thread = HANDLE(ULONG_PTR(DWORD(source)));
+                SetPropW(hwnd, L"InkFlow.Focus", thread);
+                if (!privacy) SetPropW(hwnd, L"InkFlow.ApplicationThread", thread);
             }
         }
         if (privateTarget && (msg == pressMessage || msg == commitMessage)) return 0;
@@ -339,6 +342,7 @@ LRESULT CALLBACK events(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (host && WaitForSingleObject(host, 0) == WAIT_OBJECT_0) {
                 if (GetTickCount64() > retryAt + 10000) failures = 0;
                 ++failures;
+                RemovePropW(hwnd, L"InkFlow.ApplicationThread");
                 feedback.reset();
                 privateTarget=false;
                 feedback.source = 0;

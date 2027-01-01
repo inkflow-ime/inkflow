@@ -37,6 +37,7 @@
     "vocab_sha256": "28fc94d67aae53d8c58010fcfb16fc8c2f8dd263e03f3490c98210e354e8f914"
   },
   "lexicon": {
+    "context": "d670cd41b675fd9c02882be04ea051393a4ce7d367b2aa64800ceee93308f7a4",
     "opencc": [
       "https://codeload.github.com/BYVoid/OpenCC/tar.gz/refs/tags/ver.1.1.9",
       "ad4bcd8d87219a240a236d4a55c9decd2132a9436697d2882ead85c8939b0a99"
