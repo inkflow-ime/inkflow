@@ -1,6 +1,13 @@
-<p align="center"><img src="app/assets/inkflow.svg" width="72" alt=""></p>
+<div align="center">
+
+<img src="app/assets/inkflow.svg" width="88" alt="">
 
 # InkFlow
+
+**你的输入法，由你定义。**
+
+InkFlow 是一款开源、可编程的中文输入法。<br>
+用自然语言告诉 AI Agent 你的想法，定制输入规则、候选窗和插件。
 
 <!-- downloads:start -->
 [![下载 Windows 11 x64 安装包（EXE）](https://img.shields.io/badge/Windows_11-%E4%B8%8B%E8%BD%BD_EXE-0078D4?style=for-the-badge)](https://github.com/inkflow-ime/inkflow/releases/download/v0.1.0-beta.1/InkFlow-0.1.0-beta.1-Windows11-x64-Setup.exe)
@@ -9,18 +16,53 @@
 [v0.1.0-beta.1](https://github.com/inkflow-ime/inkflow/releases/tag/v0.1.0-beta.1) · [全部版本](https://github.com/inkflow-ime/inkflow/releases) · [安装指南](docs/INSTALL.md)
 <!-- downloads:end -->
 
-InkFlow 是一款可编程的中文输入法，支持离线全拼、五种双拼和独立安装的码表与转写方案。外部 Agent 可通过 CLI 创建和管理方案、主题与插件。
+[开始定制](#开始使用) · [主题作品](https://github.com/inkflow-ime/inkflow-themes) · [功能插件](https://github.com/inkflow-ime/inkflow-plugins) · [开发文档](sdk/README.md)
 
-基础包包含输入引擎、基础词典、Rune 面板、11 款主题、插件宿主和 CLI。默认使用全拼和工坊主题。功能插件、语音和额外模型[按需安装](docs/AI.md#独立作品)。
+</div>
 
-![工坊、山眠、蛾月和末班车候选窗](docs/assets/collection.png)
+> **Beta 提醒**　Windows 11 x64 安装包尚未签名，也尚未完成实机验收。
+
+![执笔 · 左手八键定制流程示意，从提出需求、预览键位到安装启用和试打「你好」](docs/assets/inkflow.gif)
+
+*定制流程示意动画。查看[静态键位图](docs/assets/leftpen.png)。*
+
+## 如果输入法可以随你设计
+
+### 01　把山水画放进候选窗
+
+> 帮我做一个水墨风格的候选窗。远处有山和落日，几只鸟飞过，选中的字用朱红色标出来。先让我看看效果。
+
+![工坊、山眠、蛾月和末班车四款主题，同一组候选分别排成键帽、山水画、蝶翼和列车时刻表](docs/assets/collection.png)
+
+图中的「山眠」把候选字排在山脚下，「末班车」则把它们竖排成一张时刻表。你可以从 [11 款内置主题](https://github.com/inkflow-ime/inkflow-themes)中挑一款，让 Agent 按你的想法改布局、动画和点击行为。
+
+### 02　右手握鼠标，左手打中文
+
+> 把拼音字母分到左手够得到的八个键上。给我看看键位分组，再用「你好」试打。
+
+[执笔 · 左手八键](docs/assets/leftpen.zip)把 26 个字母分配给 `Q W E R` 和 `A S D F`。对照[键位图](docs/assets/leftpen.png)，`ni` 对应 `S E`，`hao` 对应 `E Q S`。按[安装指南](docs/AI.md#从-zip-安装输入方案)启用方案后，依次按下 `S E E Q S`，看看候选中有没有「你好」。
+
+### 03　养一只陪你敲键盘的桌宠
+
+> 我打字时让鲸鱼娘跟着敲键盘，连打时加快动作，停下来久了就让她趴着睡觉。
+
+<p align="center"><img src="docs/assets/whale.gif" width="144" alt="鲸鱼娘动作示意，依次展示敲键、连打和入睡"></p>
+
+[打字鲸鱼](https://github.com/inkflow-ime/inkflow-plugins/tree/main/pet)是独立插件。她住在透明窗口里，换了候选窗主题也能继续陪你打字。
 
 ## 开始使用
 
-请先确认系统要求，再选择下载安装包或使用 npx 安装。
+1. **安装 InkFlow。** 按[安装指南](docs/INSTALL.md)选择系统。Ubuntu 26.04 x86_64 推荐 [Fcitx5](docs/INSTALL.md#fcitx5)，也可试用 [IBus](docs/INSTALL.md#ibus)。[Windows 11 x64](docs/INSTALL.md#windows) 仍待实机验收。
+2. **连接外部 Agent。** 如果客户端支持 Skill，将整个 [skills/inkflow](skills/inkflow) 目录放入客户端的技能目录，重新加载。详见 [Agent 配置](docs/AI.md#agent-skill)。
+3. **先看预览。** 把下面这段话发给 Agent，拿到预览图后，可以继续调整字号、颜色和间距。
+4. **确认后再安装启用。** 打开文本编辑器，输入一段拼音，检查候选窗的颜色和选中效果是否符合预期。
 
-- **Ubuntu 26.04 x86_64** · 推荐 [Fcitx5](docs/INSTALL.md#fcitx5)，也可选 [IBus 预览版](docs/INSTALL.md#ibus)。
-- **[Windows 11 x64](docs/INSTALL.md#windows)** · 安装包未签名，尚未完成实机验收。
+> 用 InkFlow 做一款薄荷绿的候选窗，选中的字用深绿色底、白色字。先给我看预览图，等我确认后再安装并启用。
+
+基础包随附 11 款主题和 CLI。功能插件、语音包和额外模型可[按需安装](docs/AI.md#独立作品)。
+
+<details>
+<summary>安装、更新与卸载命令（含 npx）</summary>
 
 | 操作 | [GitHub Release](https://github.com/inkflow-ime/inkflow/releases) | [npx](https://www.npmjs.com/package/@inkflow-ime/cli)（Node.js 22.14+） |
 | --- | --- | --- |
@@ -30,11 +72,15 @@ InkFlow 是一款可编程的中文输入法，支持离线全拼、五种双拼
 
 两种方式可混用。IBus 初装需追加 `--ibus`。默认自动下载更新，确认后安装。卸载保留个人数据。
 
-[安装指南](docs/INSTALL.md) · [日常使用](docs/GUIDE.md) · [个性化](docs/CUSTOMIZATION.md) · [Agent Skill](skills/inkflow/SKILL.md) · [Agent CLI](docs/AI.md) · [排查问题](docs/TROUBLESHOOTING.md)
+</details>
 
-## 自定义输入
+[日常使用](docs/GUIDE.md) · [个性化](docs/CUSTOMIZATION.md) · [排查问题](docs/TROUBLESHOOTING.md)
 
-[功能插件](https://github.com/inkflow-ime/inkflow-plugins) · [Rune 主题](https://github.com/inkflow-ime/inkflow-themes)
+## 隐私与安全
+
+日常输入在本机完成。外部 Agent 如何处理你提供的内容，取决于所用服务和配置。引擎、主题和插件可能接触输入内容，原生程序以当前账户权限运行。只安装可信来源的作品。
+
+## 为创作者和开发者准备
 
 | 想做什么 | 从哪里开始 |
 | --- | --- |
@@ -45,16 +91,17 @@ InkFlow 是一款可编程的中文输入法，支持离线全拼、五种双拼
 | 改变候选窗布局、动画和点击行为 | [Rune 主题](sdk/ui/README.md) |
 | 制作、试打、安装和管理作品 | [Agent CLI](docs/AI.md#仓库外制作) |
 
-例如，默认 Tab 展开候选。自定义方案可以在组词时用 Tab 选中一个音节，再用后续字母筛选同音字。[查看按键规则](docs/CUSTOMIZATION.md#快捷键)。
+[扩展开发](sdk/README.md) · [Agent Skill](skills/inkflow/SKILL.md) · [运行架构](docs/ARCHITECTURE.md) · [源码构建](source/README.md) · [评测](evals/README.md)
 
-- 安装音效插件后让 Agent [开启打字音效](docs/AI.md#启停插件)，再按喜好[选择音色和音量](docs/CUSTOMIZATION.md#打字音效)。
-- 给写作软件单独启用人物词库，保留其他应用的候选顺序。
-- 让 Agent [查明某个应用中的快捷键归属](docs/AI.md#按键路由)，再决定是否改绑。
+## 参与共建
 
-引擎、主题和插件可能接触输入内容，原生程序以当前账户运行。只安装可信项目。
+**你希望自己的输入法还能做什么？** 欢迎[分享想法或作品](https://github.com/inkflow-ime/inkflow/issues)，也可以从[贡献指南](CONTRIBUTING.md)开始参与开发。
+
+<details>
+<summary>开发故事 · 作者的话</summary>
 
 > 本项目采用先进的 AI 编程完成，成功将人工智能的水平拉低至作者本人。如果你觉得这个项目是 AI 垃圾，相信我，一切责任都在作者身上。
 
-[扩展开发](sdk/README.md) · [运行架构](docs/ARCHITECTURE.md) · [源码构建](source/README.md) · [评测](evals/README.md) · [参与开发](CONTRIBUTING.md)
+</details>
 
 [MPL-2.0](LICENSE) · [插件和主题采用 MIT，SDK 及第三方许可见声明](NOTICE.md)
